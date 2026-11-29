@@ -414,23 +414,52 @@ class _printPageState extends State<printPage> {
   }
 
   // ============ تدفق تقرير PDF ============
-  Future<void> _startPdfReportFlow() async {
-    final range = await _showDateFilterSheet();
-    if (range == null || !mounted) return;
 
+  // ============ تدفق تقرير PDF (الأصناف ← التاريخ) ============
+
+  // ============ تدفق تقرير PDF: الأصناف أولاً ← التاريخ بعدين ============
+  void _startPdfReportFlow() async {
+    // ١) اختيار الأقسام أولاً
     final selected = await Navigator.push<Set<ReportSection>>(
       context,
       MaterialPageRoute(
-        builder: (_) => ReportSectionsPage(
-          start: range.start,
-          end: range.end,
-          isTotalReport: false,
+        builder: (_) => const ReportSectionsPage(
+          isTotalReport: false, // أو true حسب الكود الأصلي بتاعك
         ),
       ),
     );
-    if (selected == null || selected.isEmpty) return;
 
+    if (selected == null || selected.isEmpty) return;
     if (!mounted) return;
+
+    // ✅ الشرط الجديد: لو المستخدم اختار "الأصناف" بس (بدون تاريخ)
+    if (selected.length == 1 && selected.contains(ReportSection.items)) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        useRootNavigator: true,
+        builder: (_) =>
+            const _LoadingDialog(message: 'جاري تجهيز تقرير الأصناف...'),
+      );
+
+      try {
+        await PdfReport.printReport(
+          DateTime(2000), // تاريخ وهمي (الأصناف مش بتتفلتر بالتاريخ)
+          DateTime.now(),
+          sections: selected,
+        );
+      } catch (e) {
+        debugPrint('PDF generation failed: $e');
+      } finally {
+        if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      }
+      return; // خروج فوري عشان ميفتحش التقويم
+    }
+
+    // ❌ ٢) لو مختار أقسام تانية، نفتح اختيار التاريخ
+    final range = await _showDateFilterSheet();
+    if (range == null || !mounted) return;
+
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -445,34 +474,31 @@ class _printPageState extends State<printPage> {
         sections: selected,
       );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.red),
-        );
-      }
+      debugPrint('PDF generation failed: $e');
     } finally {
       if (mounted) Navigator.of(context, rootNavigator: true).pop();
     }
   }
 
-  // ============ تدفق تقرير الإجماليات ============
+  // ============ تدفق تقرير الإجماليات: الأصناف أولاً ← التاريخ بعدين ============
   Future<void> _startTotalReportFlow() async {
-    final range = await _showDateFilterSheet();
-    if (range == null || !mounted) return;
-
+    // ١) اختيار الأقسام أولاً
     final selected = await Navigator.push<Set<ReportSection>>(
       context,
       MaterialPageRoute(
-        builder: (_) => ReportSectionsPage(
-          start: range.start,
-          end: range.end,
+        builder: (_) => const ReportSectionsPage(
           isTotalReport: true,
         ),
       ),
     );
     if (selected == null || selected.isEmpty) return;
-
     if (!mounted) return;
+
+    // ٢) اختيار الفترة الزمنية بعدين
+    final range = await _showDateFilterSheet();
+    if (range == null || !mounted) return;
+
+    // ٣) توليد وطباعة الـ PDF
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -487,7 +513,9 @@ class _printPageState extends State<printPage> {
         range.end,
         sections: selected,
       );
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('PDF totals generation failed: $e');
+      debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.red),
@@ -571,461 +599,6 @@ class _printPageState extends State<printPage> {
     );
   }
 }
-// class printPage extends StatefulWidget {
-//   const printPage({super.key});
-
-//   @override
-//   State<printPage> createState() => _printPageState();
-// }
-
-// class _printPageState extends State<printPage> {
-//   String _lang = 'ar';
-//   String _t(String ar, String en) => _lang == 'ar' ? ar : en;
-
-//   Future<void> _loadLanguage() async {
-//     final prefs = await SharedPreferences.getInstance();
-//     if (!mounted) return;
-//     setState(() {
-//       _lang = prefs.getString('languageCode') ?? 'ar';
-//     });
-//   }
-
-//   @override
-//   void initState() {
-//     super.initState();
-//     _loadLanguage();
-//   }
-
-//   Future<DateTimeRange?> _showDateFilterSheet() async {
-//     DateTime initialStart = DateTime.now().subtract(const Duration(days: 6));
-//     DateTime initialEnd = DateTime.now();
-
-//     return showModalBottomSheet<DateTimeRange>(
-//       context: context,
-//       isScrollControlled: true,
-//       shape: const RoundedRectangleBorder(
-//         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-//       ),
-//       builder: (ctx) {
-//         return Directionality(
-//           textDirection:
-//               _lang == 'ar' ? ui.TextDirection.rtl : ui.TextDirection.ltr,
-//           child: StatefulBuilder(
-//             builder: (context, setModalState) {
-//               String fmt(DateTime d) => d.toString().split(' ').first;
-//               return Padding(
-//                 padding: EdgeInsets.only(
-//                   left: 16,
-//                   right: 16,
-//                   top: 16,
-//                   bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-//                 ),
-//                 child: Column(
-//                   mainAxisSize: MainAxisSize.min,
-//                   crossAxisAlignment: CrossAxisAlignment.stretch,
-//                   children: [
-//                     Center(
-//                       child: Container(
-//                         width: 50,
-//                         height: 4,
-//                         decoration: BoxDecoration(
-//                           color: Colors.grey[300],
-//                           borderRadius: BorderRadius.circular(2),
-//                         ),
-//                       ),
-//                     ),
-//                     const SizedBox(height: 16),
-//                     Text(_t('فلترة التقرير', 'Filter Report'),
-//                         style: const TextStyle(
-//                             fontSize: 20, fontWeight: FontWeight.bold),
-//                         textAlign: TextAlign.center),
-//                     const SizedBox(height: 16),
-//                     Wrap(
-//                       spacing: 8,
-//                       runSpacing: 8,
-//                       children: [
-//                         _quickBtn(_t('اليوم', 'Today'), () {
-//                           setModalState(() {
-//                             initialStart = DateTime.now();
-//                             initialEnd = DateTime.now();
-//                           });
-//                         }),
-//                         _quickBtn(_t('آخر 7 أيام', 'Last 7 days'), () {
-//                           setModalState(() {
-//                             initialStart = DateTime.now()
-//                                 .subtract(const Duration(days: 6));
-//                             initialEnd = DateTime.now();
-//                           });
-//                         }),
-//                         _quickBtn(_t('هذا الشهر', 'This month'), () {
-//                           setModalState(() {
-//                             final n = DateTime.now();
-//                             initialStart = DateTime(n.year, n.month, 1);
-//                             initialEnd = n;
-//                           });
-//                         }),
-//                         _quickBtn(_t('الشهر الماضي', 'Last month'), () {
-//                           setModalState(() {
-//                             final n = DateTime.now();
-//                             initialStart = DateTime(n.year, n.month - 1, 1);
-//                             initialEnd = DateTime(n.year, n.month, 0);
-//                           });
-//                         }),
-//                         _quickBtn(_t('هذه السنة', 'This year'), () {
-//                           setModalState(() {
-//                             final n = DateTime.now();
-//                             initialStart = DateTime(n.year, 1, 1);
-//                             initialEnd = n;
-//                           });
-//                         }),
-//                       ],
-//                     ),
-//                     const SizedBox(height: 16),
-//                     const Divider(height: 1),
-//                     ListTile(
-//                       leading: const Icon(Icons.calendar_today,
-//                           color: Color(0xFFD4AF37)),
-//                       title: Text(_t('من تاريخ', 'From Date')),
-//                       trailing: Text(fmt(initialStart),
-//                           style: const TextStyle(fontWeight: FontWeight.bold)),
-//                       onTap: () async {
-//                         final picked = await showDatePicker(
-//                           context: context,
-//                           initialDate: initialStart,
-//                           firstDate: DateTime(2000),
-//                           lastDate: DateTime(2100),
-//                         );
-//                         if (picked != null) {
-//                           setModalState(() {
-//                             initialStart = DateTime(
-//                                 picked.year, picked.month, picked.day, 0, 0, 0);
-//                           });
-//                         }
-//                       },
-//                     ),
-//                     const Divider(height: 1),
-//                     ListTile(
-//                       leading: const Icon(Icons.calendar_today,
-//                           color: Color(0xFFD4AF37)),
-//                       title: Text(_t('إلى تاريخ', 'To Date')),
-//                       trailing: Text(fmt(initialEnd),
-//                           style: const TextStyle(fontWeight: FontWeight.bold)),
-//                       onTap: () async {
-//                         final picked = await showDatePicker(
-//                           context: context,
-//                           initialDate: initialEnd,
-//                           firstDate: initialStart,
-//                           lastDate: DateTime(2100),
-//                         );
-//                         if (picked != null) {
-//                           setModalState(() {
-//                             initialEnd = DateTime(picked.year, picked.month,
-//                                 picked.day, 23, 59, 59);
-//                           });
-//                         }
-//                       },
-//                     ),
-//                     const SizedBox(height: 16),
-//                     SizedBox(
-//                       width: double.infinity,
-//                       child: ElevatedButton.icon(
-//                         onPressed: () {
-//                           Navigator.pop(
-//                               context,
-//                               DateTimeRange(
-//                                   start: initialStart, end: initialEnd));
-//                         },
-//                         style: ElevatedButton.styleFrom(
-//                           backgroundColor: const Color(0xFFD4AF37),
-//                           padding: const EdgeInsets.symmetric(vertical: 14),
-//                           shape: RoundedRectangleBorder(
-//                               borderRadius: BorderRadius.circular(12)),
-//                         ),
-//                         icon: const Icon(Icons.arrow_forward,
-//                             color: Colors.white),
-//                         label: Text(_t('متابعة', 'Continue'),
-//                             style: const TextStyle(
-//                                 fontSize: 16,
-//                                 fontWeight: FontWeight.bold,
-//                                 color: Colors.white)),
-//                       ),
-//                     ),
-//                   ],
-//                 ),
-//               );
-//             },
-//           ),
-//         );
-//       },
-//     );
-//   }
-
-//   Widget _quickBtn(String label, VoidCallback onTap) {
-//     return OutlinedButton(
-//       onPressed: onTap,
-//       style: OutlinedButton.styleFrom(
-//         foregroundColor: const Color(0xFFD4AF37),
-//         side: const BorderSide(color: Color(0xFFD4AF37)),
-//         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-//         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-//       ),
-//       child: Text(label, style: const TextStyle(fontSize: 13)),
-//     );
-//   }
-
-//   Future<void> _startPdfReportFlow() async {
-//     final range = await _showDateFilterSheet();
-//     if (range == null || !mounted) return;
-//     final selected = await Navigator.push<Set<ReportSection>>(
-//       context,
-//       MaterialPageRoute(
-//         builder: (_) => ReportSectionsPage(
-//           start: range.start,
-//           end: range.end,
-//           isTotalReport: false,
-//         ),
-//       ),
-//     );
-//     if (selected == null || selected.isEmpty) return;
-//     await PdfReport.printReport(range.start, range.end, sections: selected);
-//   }
-
-//   Future<void> _startTotalReportFlow() async {
-//     final range = await _showDateFilterSheet();
-//     if (range == null || !mounted) return;
-//     final selected = await Navigator.push<Set<ReportSection>>(
-//       context,
-//       MaterialPageRoute(
-//         builder: (_) => ReportSectionsPage(
-//           start: range.start,
-//           end: range.end,
-//           isTotalReport: true,
-//         ),
-//       ),
-//     );
-//     if (selected == null || selected.isEmpty) return;
-//     await PdfReport.printReportTotal(range.start, range.end,
-//         sections: selected);
-//   }
-
-//   @override
-//   Widget build(BuildContext context) {
-//     final theme = Theme.of(context);
-//     return Scaffold(
-//       appBar: AppBar(
-//         title: Text(_t("ملفات pdf", "PDF Files")),
-//         backgroundColor: const Color(0xFFD4AF37),
-//       ),
-//       body: Container(
-//         decoration: BoxDecoration(
-//           gradient: LinearGradient(
-//             begin: Alignment.topCenter,
-//             end: Alignment.bottomCenter,
-//             colors: [
-//               theme.colorScheme.surface,
-//               theme.colorScheme.surface.withOpacity(0.8),
-//             ],
-//           ),
-//         ),
-//         child: Padding(
-//           padding: const EdgeInsets.all(20),
-//           child: Column(
-//             mainAxisAlignment: MainAxisAlignment.center,
-//             children: [
-//               _buildReportButton(context,
-//                   icon: Icons.picture_as_pdf,
-//                   label: _t("تقارير PDF", "PDF Reports"),
-//                   onTap: _startPdfReportFlow),
-//               const SizedBox(height: 20),
-//               _buildReportButton(context,
-//                   icon: Icons.summarize,
-//                   label: _t("تقارير الإجماليات", "Total Reports"),
-//                   onTap: _startTotalReportFlow),
-//               const SizedBox(height: 20),
-//               _buildReportButton(context,
-//                   icon: Icons.folder_open,
-//                   label: _t("التقارير السابقة", "Previous Reports"), onTap: () {
-//                 Navigator.push(context,
-//                     MaterialPageRoute(builder: (_) => const PdfReportsPage()));
-//               }),
-//             ],
-//           ),
-//         ),
-//       ),
-//     );
-//   }
-
-//   Widget _buildReportButton(BuildContext context,
-//       {required IconData icon,
-//       required String label,
-//       required VoidCallback onTap}) {
-//     return SizedBox(
-//       width: double.infinity,
-//       child: ElevatedButton.icon(
-//         icon: Icon(icon, color: Colors.white),
-//         label: Text(label,
-//             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-//         onPressed: onTap,
-//         style: ElevatedButton.styleFrom(
-//           backgroundColor: const Color(0xFFD4AF37),
-//           padding: const EdgeInsets.symmetric(vertical: 16),
-//           shape:
-//               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-//         ),
-//       ),
-//     );
-//   }
-// }
-
-// class printPage extends StatefulWidget {
-//   const printPage({super.key});
-
-//   @override
-//   State<printPage> createState() => _printPageState();
-// }
-
-// class _printPageState extends State<printPage> {
-//   String _lang = 'ar';
-//   String _t(String ar, String en) => _lang == 'ar' ? ar : en;
-
-//   Future<void> _loadLanguage() async {
-//     final prefs = await SharedPreferences.getInstance();
-//     setState(() {
-//       _lang = prefs.getString('languageCode') ?? 'ar';
-//     });
-//   }
-
-//   @override
-//   void initState() {
-//     super.initState();
-//     _loadLanguage();
-//   }
-
-//   @override
-//   Widget build(BuildContext context) {
-//     final theme = Theme.of(context);
-
-//     return Scaffold(
-//       appBar: AppBar(
-//         title: Text(_t("ملفات pdf", "PDF Files")),
-//         backgroundColor: const Color(0xFFD4AF37),
-//       ),
-//       body: Container(
-//         decoration: BoxDecoration(
-//           gradient: LinearGradient(
-//             begin: Alignment.topCenter,
-//             end: Alignment.bottomCenter,
-//             colors: [
-//               theme.colorScheme.surface,
-//               theme.colorScheme.surface.withOpacity(0.8),
-//             ],
-//           ),
-//         ),
-//         child: Padding(
-//           padding: const EdgeInsets.all(20),
-//           child: Column(
-//             mainAxisAlignment: MainAxisAlignment.center,
-//             children: [
-//               _buildReportButton(
-//                 context,
-//                 icon: Icons.picture_as_pdf,
-//                 label: _t("تقارير PDF", "PDF Reports"),
-//                 onTap: () async {
-//                   DateTime? start = await showDatePicker(
-//                     context: context,
-//                     initialDate: DateTime.now(),
-//                     firstDate: DateTime(2000),
-//                     lastDate: DateTime(2100),
-//                     helpText: _t('اختر تاريخ البداية', 'Select start date'),
-//                   );
-//                   if (start == null) return;
-//                   start = DateTime(start.year, start.month, start.day, 0, 0, 0);
-
-//                   DateTime? end = await showDatePicker(
-//                     context: context,
-//                     initialDate: start,
-//                     firstDate: start,
-//                     lastDate: DateTime(2100),
-//                     helpText: _t('اختر تاريخ النهاية', 'Select end date'),
-//                   );
-//                   if (end == null) return;
-//                   end = DateTime(end.year, end.month, end.day, 23, 59, 59);
-
-//                   await PdfReport.printReport(start, end);
-//                 },
-//               ),
-//               const SizedBox(height: 20),
-//               _buildReportButton(
-//                 context,
-//                 icon: Icons.summarize,
-//                 label: _t("تقارير الإجماليات", "Total Reports"),
-//                 onTap: () async {
-//                   DateTime? start = await showDatePicker(
-//                     context: context,
-//                     initialDate: DateTime.now(),
-//                     firstDate: DateTime(2000),
-//                     lastDate: DateTime(2100),
-//                     helpText: _t('اختر تاريخ البداية', 'Select start date'),
-//                   );
-//                   if (start == null) return;
-//                   start = DateTime(start.year, start.month, start.day, 0, 0, 0);
-
-//                   DateTime? end = await showDatePicker(
-//                     context: context,
-//                     initialDate: start,
-//                     firstDate: start,
-//                     lastDate: DateTime(2100),
-//                     helpText: _t('اختر تاريخ النهاية', 'Select end date'),
-//                   );
-//                   if (end == null) return;
-//                   end = DateTime(end.year, end.month, end.day, 23, 59, 59);
-
-//                   await PdfReport.printReportTotal(start, end);
-//                 },
-//               ),
-//               const SizedBox(height: 20),
-//               _buildReportButton(
-//                 context,
-//                 icon: Icons.folder_open,
-//                 label: _t("التقارير السابقة", "Previous Reports"),
-//                 onTap: () {
-//                   Navigator.push(
-//                     context,
-//                     MaterialPageRoute(builder: (_) => const PdfReportsPage()),
-//                   );
-//                 },
-//               ),
-//             ],
-//           ),
-//         ),
-//       ),
-//     );
-//   }
-
-//   Widget _buildReportButton(BuildContext context,
-//       {required IconData icon,
-//       required String label,
-//       required VoidCallback onTap}) {
-//     return SizedBox(
-//       width: double.infinity,
-//       child: ElevatedButton.icon(
-//         icon: Icon(icon, color: Colors.white),
-//         label: Text(
-//           label,
-//           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-//         ),
-//         onPressed: onTap,
-//         style: ElevatedButton.styleFrom(
-//           backgroundColor: const Color(0xFFD4AF37),
-//           padding: const EdgeInsets.symmetric(vertical: 16),
-//           shape: RoundedRectangleBorder(
-//             borderRadius: BorderRadius.circular(12),
-//           ),
-//         ),
-//       ),
-//     );
-//   }
-// }
 
 class partPage extends StatefulWidget {
   const partPage({super.key});
@@ -4168,7 +3741,7 @@ class _UpdatedListState extends State<_UpdatedList> {
               width: 0.5,
             ),
             columnWidths: const {
-              0: pw.FlexColumnWidth(2),
+              0: pw.FlexColumnWidth(3.5),
               1: pw.FlexColumnWidth(1),
               2: pw.FlexColumnWidth(1.5),
               3: pw.FlexColumnWidth(1),
@@ -4214,43 +3787,24 @@ class _UpdatedListState extends State<_UpdatedList> {
                 final date = (item['updatedAt'] as Timestamp?)?.toDate();
                 final payload = (item['payload'] ?? {}) as Map<String, dynamic>;
 
-                /// 🔸 كود + QR
-                pw.Widget codeWidget;
-
-                if (payload['qrCode'] != null) {
-                  if (payload['showQr'] == true) {
-                    codeWidget = pw.Column(
-                      mainAxisSize: pw.MainAxisSize.min,
-                      children: [
-                        pw.BarcodeWidget(
-                            barcode: pw.Barcode.qrCode(),
-                            data: payload['qrCode'],
-                            width: 20,
-                            height: 20),
-                        pw.SizedBox(height: 1),
-                        pw.Text(payload['qrCode']?.toString() ?? "—",
-                            style: pw.TextStyle(fontSize: 6)),
-                      ],
-                    );
-                  } else {
-                    codeWidget = pw.Column(
-                      mainAxisSize: pw.MainAxisSize.min,
-                      children: [
-                        pw.BarcodeWidget(
-                            barcode: pw.Barcode.code128(),
-                            data: payload['qrCode'],
-                            width: 40,
-                            height: 15,
-                            drawText: false),
-                        pw.SizedBox(height: 1),
-                        pw.Text(payload['qrCode']?.toString() ?? "—",
-                            style: pw.TextStyle(fontSize: 6)),
-                      ],
-                    );
-                  }
-                } else {
-                  codeWidget = pw.Text("—", textAlign: pw.TextAlign.center);
-                }
+                /// رقم الشريحة بدل رسم QR / الباركود
+                final epc = item['epcHex']?.toString() ?? '';
+                final codeFontSize = epc.length > 28 ? 6.0 : 8.0;
+                final pw.Widget codeWidget = pw.Row(
+                  mainAxisSize: pw.MainAxisSize.min,
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  children: epc.isEmpty
+                      ? [
+                          pw.Text("—",
+                              style: pw.TextStyle(fontSize: codeFontSize))
+                        ]
+                      : epc.runes
+                          .map((digit) => pw.Text(
+                                String.fromCharCode(digit),
+                                style: pw.TextStyle(fontSize: codeFontSize),
+                              ))
+                          .toList(),
+                );
 
                 return pw.TableRow(
                   children: [
@@ -4795,7 +4349,7 @@ class _ItemsListState extends State<_ItemsList> {
               width: 0.5,
             ),
             columnWidths: const {
-              0: pw.FlexColumnWidth(2),
+              0: pw.FlexColumnWidth(3.5),
               1: pw.FlexColumnWidth(1),
               2: pw.FlexColumnWidth(1.5),
               3: pw.FlexColumnWidth(1),
@@ -4841,43 +4395,24 @@ class _ItemsListState extends State<_ItemsList> {
                 final date = (item['createdAt'] as Timestamp?)?.toDate();
                 final payload = (item['payload'] ?? {}) as Map<String, dynamic>;
 
-                /// 🔸 كود + QR
-                pw.Widget codeWidget;
-
-                if (payload['qrCode'] != null) {
-                  if (payload['showQr'] == true) {
-                    codeWidget = pw.Column(
-                      mainAxisSize: pw.MainAxisSize.min,
-                      children: [
-                        pw.BarcodeWidget(
-                            barcode: pw.Barcode.qrCode(),
-                            data: payload['qrCode'],
-                            width: 20,
-                            height: 20),
-                        pw.SizedBox(height: 1),
-                        pw.Text(payload['qrCode']?.toString() ?? "—",
-                            style: pw.TextStyle(fontSize: 6)),
-                      ],
-                    );
-                  } else {
-                    codeWidget = pw.Column(
-                      mainAxisSize: pw.MainAxisSize.min,
-                      children: [
-                        pw.BarcodeWidget(
-                            barcode: pw.Barcode.code128(),
-                            data: payload['qrCode'],
-                            width: 40,
-                            height: 15,
-                            drawText: false),
-                        pw.SizedBox(height: 1),
-                        pw.Text(payload['qrCode']?.toString() ?? "—",
-                            style: pw.TextStyle(fontSize: 6)),
-                      ],
-                    );
-                  }
-                } else {
-                  codeWidget = pw.Text("—", textAlign: pw.TextAlign.center);
-                }
+                /// رقم الشريحة بدل رسم QR / الباركود
+                final epc = item['epcHex']?.toString() ?? '';
+                final codeFontSize = epc.length > 28 ? 6.0 : 8.0;
+                final pw.Widget codeWidget = pw.Row(
+                  mainAxisSize: pw.MainAxisSize.min,
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  children: epc.isEmpty
+                      ? [
+                          pw.Text("—",
+                              style: pw.TextStyle(fontSize: codeFontSize))
+                        ]
+                      : epc.runes
+                          .map((digit) => pw.Text(
+                                String.fromCharCode(digit),
+                                style: pw.TextStyle(fontSize: codeFontSize),
+                              ))
+                          .toList(),
+                );
 
                 return pw.TableRow(
                   children: [
@@ -5419,7 +4954,7 @@ class _InventoryListState extends State<_InventoryList> {
               width: 0.5,
             ),
             columnWidths: const {
-              0: pw.FlexColumnWidth(2),
+              0: pw.FlexColumnWidth(3.5),
               1: pw.FlexColumnWidth(1),
               2: pw.FlexColumnWidth(1.5),
               3: pw.FlexColumnWidth(1),
@@ -5465,43 +5000,24 @@ class _InventoryListState extends State<_InventoryList> {
                 final date = (item['lastSeenAt'] as Timestamp?)?.toDate();
                 final payload = (item['payload'] ?? {}) as Map<String, dynamic>;
 
-                /// 🔸 كود + QR
-                pw.Widget codeWidget;
-
-                if (payload['qrCode'] != null) {
-                  if (payload['showQr'] == true) {
-                    codeWidget = pw.Column(
-                      mainAxisSize: pw.MainAxisSize.min,
-                      children: [
-                        pw.BarcodeWidget(
-                            barcode: pw.Barcode.qrCode(),
-                            data: payload['qrCode'],
-                            width: 20,
-                            height: 20),
-                        pw.SizedBox(height: 1),
-                        pw.Text(payload['qrCode']?.toString() ?? "—",
-                            style: pw.TextStyle(fontSize: 6)),
-                      ],
-                    );
-                  } else {
-                    codeWidget = pw.Column(
-                      mainAxisSize: pw.MainAxisSize.min,
-                      children: [
-                        pw.BarcodeWidget(
-                            barcode: pw.Barcode.code128(),
-                            data: payload['qrCode'],
-                            width: 40,
-                            height: 15,
-                            drawText: false),
-                        pw.SizedBox(height: 1),
-                        pw.Text(payload['qrCode']?.toString() ?? "—",
-                            style: pw.TextStyle(fontSize: 6)),
-                      ],
-                    );
-                  }
-                } else {
-                  codeWidget = pw.Text("—", textAlign: pw.TextAlign.center);
-                }
+                /// رقم الشريحة بدل رسم QR / الباركود
+                final epc = item['epcHex']?.toString() ?? '';
+                final codeFontSize = epc.length > 28 ? 6.0 : 8.0;
+                final pw.Widget codeWidget = pw.Row(
+                  mainAxisSize: pw.MainAxisSize.min,
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  children: epc.isEmpty
+                      ? [
+                          pw.Text("—",
+                              style: pw.TextStyle(fontSize: codeFontSize))
+                        ]
+                      : epc.runes
+                          .map((digit) => pw.Text(
+                                String.fromCharCode(digit),
+                                style: pw.TextStyle(fontSize: codeFontSize),
+                              ))
+                          .toList(),
+                );
 
                 return pw.TableRow(
                   children: [
@@ -6199,7 +5715,7 @@ class _SalesListState extends State<_SalesList> {
               width: 0.5,
             ),
             columnWidths: const {
-              0: pw.FlexColumnWidth(2),
+              0: pw.FlexColumnWidth(3.5),
               1: pw.FlexColumnWidth(1),
               2: pw.FlexColumnWidth(1.5),
               3: pw.FlexColumnWidth(1),
@@ -6245,43 +5761,24 @@ class _SalesListState extends State<_SalesList> {
                 final date = (item['soldAt'] as Timestamp?)?.toDate();
                 final payload = (item['payload'] ?? {}) as Map<String, dynamic>;
 
-                /// 🔸 كود + QR
-                pw.Widget codeWidget;
-
-                if (payload['qrCode'] != null) {
-                  if (payload['showQr'] == true) {
-                    codeWidget = pw.Column(
-                      mainAxisSize: pw.MainAxisSize.min,
-                      children: [
-                        pw.BarcodeWidget(
-                            barcode: pw.Barcode.qrCode(),
-                            data: payload['qrCode'],
-                            width: 20,
-                            height: 20),
-                        pw.SizedBox(height: 1),
-                        pw.Text(payload['qrCode']?.toString() ?? "—",
-                            style: pw.TextStyle(fontSize: 6)),
-                      ],
-                    );
-                  } else {
-                    codeWidget = pw.Column(
-                      mainAxisSize: pw.MainAxisSize.min,
-                      children: [
-                        pw.BarcodeWidget(
-                            barcode: pw.Barcode.code128(),
-                            data: payload['qrCode'],
-                            width: 40,
-                            height: 15,
-                            drawText: false),
-                        pw.SizedBox(height: 1),
-                        pw.Text(payload['qrCode']?.toString() ?? "—",
-                            style: pw.TextStyle(fontSize: 6)),
-                      ],
-                    );
-                  }
-                } else {
-                  codeWidget = pw.Text("—", textAlign: pw.TextAlign.center);
-                }
+                /// رقم الشريحة بدل رسم QR / الباركود
+                final epc = item['epcHex']?.toString() ?? '';
+                final codeFontSize = epc.length > 28 ? 6.0 : 8.0;
+                final pw.Widget codeWidget = pw.Row(
+                  mainAxisSize: pw.MainAxisSize.min,
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  children: epc.isEmpty
+                      ? [
+                          pw.Text("—",
+                              style: pw.TextStyle(fontSize: codeFontSize))
+                        ]
+                      : epc.runes
+                          .map((digit) => pw.Text(
+                                String.fromCharCode(digit),
+                                style: pw.TextStyle(fontSize: codeFontSize),
+                              ))
+                          .toList(),
+                );
 
                 return pw.TableRow(
                   children: [
@@ -6808,7 +6305,7 @@ class _MissingListState extends State<_MissingList> {
               width: 0.5,
             ),
             columnWidths: const {
-              0: pw.FlexColumnWidth(2),
+              0: pw.FlexColumnWidth(3.5),
               1: pw.FlexColumnWidth(1),
               2: pw.FlexColumnWidth(1.5),
               3: pw.FlexColumnWidth(1),
@@ -6854,43 +6351,24 @@ class _MissingListState extends State<_MissingList> {
                 final date = (item['createdAt'] as Timestamp?)?.toDate();
                 final payload = (item['payload'] ?? {}) as Map<String, dynamic>;
 
-                /// 🔸 كود + QR
-                pw.Widget codeWidget;
-
-                if (payload['qrCode'] != null) {
-                  if (payload['showQr'] == true) {
-                    codeWidget = pw.Column(
-                      mainAxisSize: pw.MainAxisSize.min,
-                      children: [
-                        pw.BarcodeWidget(
-                            barcode: pw.Barcode.qrCode(),
-                            data: payload['qrCode'],
-                            width: 20,
-                            height: 20),
-                        pw.SizedBox(height: 1),
-                        pw.Text(payload['qrCode']?.toString() ?? "—",
-                            style: pw.TextStyle(fontSize: 6)),
-                      ],
-                    );
-                  } else {
-                    codeWidget = pw.Column(
-                      mainAxisSize: pw.MainAxisSize.min,
-                      children: [
-                        pw.BarcodeWidget(
-                            barcode: pw.Barcode.code128(),
-                            data: payload['qrCode'],
-                            width: 40,
-                            height: 15,
-                            drawText: false),
-                        pw.SizedBox(height: 1),
-                        pw.Text(payload['qrCode']?.toString() ?? "—",
-                            style: pw.TextStyle(fontSize: 6)),
-                      ],
-                    );
-                  }
-                } else {
-                  codeWidget = pw.Text("—", textAlign: pw.TextAlign.center);
-                }
+                /// رقم الشريحة بدل رسم QR / الباركود
+                final epc = item['epcHex']?.toString() ?? '';
+                final codeFontSize = epc.length > 28 ? 6.0 : 8.0;
+                final pw.Widget codeWidget = pw.Row(
+                  mainAxisSize: pw.MainAxisSize.min,
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  children: epc.isEmpty
+                      ? [
+                          pw.Text("—",
+                              style: pw.TextStyle(fontSize: codeFontSize))
+                        ]
+                      : epc.runes
+                          .map((digit) => pw.Text(
+                                String.fromCharCode(digit),
+                                style: pw.TextStyle(fontSize: codeFontSize),
+                              ))
+                          .toList(),
+                );
 
                 return pw.TableRow(
                   children: [
@@ -7417,753 +6895,6 @@ class _MissingListState extends State<_MissingList> {
     );
   }
 }
-
-// class _SetRemaindersList extends StatefulWidget {
-//   const _SetRemaindersList();
-
-//   @override
-//   State<_SetRemaindersList> createState() => _SetRemaindersListState();
-// }
-
-// class _SetRemaindersListState extends State<_SetRemaindersList> {
-//   DateTimeRange? _selectedRange;
-//   String _lang = 'ar';
-//   String _t(String ar, String en) => _lang == 'ar' ? ar : en;
-
-//   Set<String> _selectedCategories = {};
-//   Set<String> _selectedKinds = {};
-//   Set<String> _selectedTypes = {};
-//   bool _isTypeExpanded = false;
-//   List<QueryDocumentSnapshot> _currentDocs = [];
-
-//   @override
-//   void initState() {
-//     super.initState();
-//     _loadLanguage();
-//   }
-
-//   Future<void> _loadLanguage() async {
-//     final prefs = await SharedPreferences.getInstance();
-//     setState(() {
-//       _lang = prefs.getString('languageCode') ?? 'ar';
-//     });
-//   }
-
-//   static String translateCategory(String? category) {
-//     switch (category) {
-//       case 'bullion':
-//         return "سبائك";
-//       case 'gem':
-//         return "أحجار";
-//       case 'gold':
-//         return "ذهب";
-//       default:
-//         return "غير محدد";
-//     }
-//   }
-
-//   Future<void> _printReport() async {
-//     if (_currentDocs.isEmpty) return;
-//     final arabicFont = pw.Font.ttf(
-//       await rootBundle.load("assets/fonts/NotoSansArabic-Regular.ttf"),
-//     );
-
-//     final arabicFontBold = pw.Font.ttf(
-//       await rootBundle.load("assets/fonts/NotoSansArabic-Bold.ttf"),
-//     );
-
-//     final pdf = pw.Document();
-
-//     final items =
-//         _currentDocs.map((e) => e.data() as Map<String, dynamic>).toList();
-
-//     double totalWeight = 0;
-//     double totalWage = 0;
-//     double totalCost = 0;
-
-//     int totalCount = 0;
-//     int count18 = 0, count21 = 0, count22 = 0, countBullion = 0, countGem = 0;
-//     double weight18 = 0, weight21 = 0, weight22 = 0, weightBullion = 0;
-
-//     for (var doc in _currentDocs) {
-//       final item = doc.data() as Map<String, dynamic>;
-//       final payload = (item['payload'] ?? {}) as Map<String, dynamic>;
-//       final weight = double.tryParse(payload['weight']?.toString() ?? "0") ?? 0;
-//       final wage = double.tryParse(payload['wage']?.toString() ?? "0") ?? 0;
-//       final cost = double.tryParse(payload['cost']?.toString() ?? "0") ?? 0;
-
-//       final carat = payload['carat']?.toString();
-//       final category = item['category']?.toString();
-//       totalCount++;
-//       totalWeight += weight;
-//       totalWage += wage;
-//       totalCost += cost;
-
-//       if (carat == "18") {
-//         count18++;
-//         weight18 += weight;
-//       }
-//       if (carat == "21") {
-//         count21++;
-//         weight21 += weight;
-//       }
-//       if (carat == "22") {
-//         count22++;
-//         weight22 += weight;
-//       }
-//       if (category == "bullion") {
-//         countBullion++;
-//         weightBullion += weight;
-//       }
-//       if (category == "gem") {
-//         countGem++;
-//       }
-//     }
-
-//     pdf.addPage(
-//       pw.MultiPage(
-//         pageFormat: PdfPageFormat.a4,
-//         textDirection: pw.TextDirection.rtl,
-//         theme: pw.ThemeData.withFont(
-//           base: arabicFont,
-//           bold: arabicFontBold,
-//         ),
-//         build: (context) => [
-//           pw.Text(
-//             "تقارير بقايا الأطقم",
-//             style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
-//           ),
-//           pw.SizedBox(height: 10),
-//           pw.Table(
-//             border: pw.TableBorder.all(
-//               color: PdfColors.grey300,
-//               width: 0.5,
-//             ),
-//             columnWidths: const {
-//               0: pw.FlexColumnWidth(2),
-//               1: pw.FlexColumnWidth(1),
-//               2: pw.FlexColumnWidth(1.5),
-//               3: pw.FlexColumnWidth(1),
-//               4: pw.FlexColumnWidth(1),
-//               5: pw.FlexColumnWidth(0.8),
-//               6: pw.FlexColumnWidth(1.2),
-//               7: pw.FlexColumnWidth(1.2),
-//               8: pw.FlexColumnWidth(1.5),
-//               9: pw.FlexColumnWidth(1.5),
-//             },
-//             children: [
-//               pw.TableRow(
-//                 decoration: pw.BoxDecoration(color: PdfColors.grey300),
-//                 children: [
-//                   "كود",
-//                   "قسم",
-//                   "تاريخ",
-//                   "وزن متبقي",
-//                   "أجر متبقي",
-//                   "عيار",
-//                   "نوع",
-//                   "وزن مباع",
-//                   "مكونات متبقية",
-//                   "ملاحظات"
-//                 ]
-//                     .map((e) => pw.Padding(
-//                           padding: const pw.EdgeInsets.all(4),
-//                           child: pw.Text(
-//                             e,
-//                             textAlign: pw.TextAlign.center,
-//                             style: pw.TextStyle(
-//                               fontSize: 10,
-//                               fontWeight: pw.FontWeight.bold,
-//                             ),
-//                           ),
-//                         ))
-//                     .toList(),
-//               ),
-//               ...items.map((item) {
-//                 final date = (item['createdAt'] as Timestamp?)?.toDate();
-//                 final payload = (item['payload'] ?? {}) as Map<String, dynamic>;
-
-//                 pw.Widget codeWidget;
-
-//                 if (payload['qrCode'] != null) {
-//                   if (payload['showQr'] == true) {
-//                     codeWidget = pw.Column(
-//                       mainAxisSize: pw.MainAxisSize.min,
-//                       children: [
-//                         pw.BarcodeWidget(
-//                             barcode: pw.Barcode.qrCode(),
-//                             data: payload['qrCode'],
-//                             width: 20,
-//                             height: 20),
-//                         pw.SizedBox(height: 1),
-//                         pw.Text(payload['qrCode']?.toString() ?? "—",
-//                             style: pw.TextStyle(fontSize: 6)),
-//                       ],
-//                     );
-//                   } else {
-//                     codeWidget = pw.Column(
-//                       mainAxisSize: pw.MainAxisSize.min,
-//                       children: [
-//                         pw.BarcodeWidget(
-//                             barcode: pw.Barcode.code128(),
-//                             data: payload['qrCode'],
-//                             width: 40,
-//                             height: 15,
-//                             drawText: false),
-//                         pw.SizedBox(height: 1),
-//                         pw.Text(payload['qrCode']?.toString() ?? "—",
-//                             style: pw.TextStyle(fontSize: 6)),
-//                       ],
-//                     );
-//                   }
-//                 } else {
-//                   codeWidget = pw.Text("—", textAlign: pw.TextAlign.center);
-//                 }
-
-//                 return pw.TableRow(
-//                   children: [
-//                     pw.Padding(
-//                       padding: const pw.EdgeInsets.all(4),
-//                       child: pw.Center(child: codeWidget),
-//                     ),
-//                     pw.Padding(
-//                       padding: const pw.EdgeInsets.all(4),
-//                       child: pw.Text(
-//                         translateCategory(item['category']?.toString()),
-//                         textAlign: pw.TextAlign.center,
-//                         style: pw.TextStyle(fontSize: 8),
-//                       ),
-//                     ),
-//                     pw.Padding(
-//                       padding: const pw.EdgeInsets.all(4),
-//                       child: pw.Text(
-//                         date != null
-//                             ? "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}"
-//                             : "—",
-//                         textAlign: pw.TextAlign.center,
-//                         style: pw.TextStyle(fontSize: 8),
-//                       ),
-//                     ),
-//                     pw.Padding(
-//                       padding: const pw.EdgeInsets.all(4),
-//                       child: pw.Text(
-//                         payload['weight']?.toString() ?? "0",
-//                         textAlign: pw.TextAlign.center,
-//                         style: pw.TextStyle(fontSize: 8),
-//                       ),
-//                     ),
-//                     pw.Padding(
-//                       padding: const pw.EdgeInsets.all(4),
-//                       child: pw.Text(
-//                         payload['wage']?.toString() ?? "0",
-//                         textAlign: pw.TextAlign.center,
-//                         style: pw.TextStyle(fontSize: 8),
-//                       ),
-//                     ),
-//                     pw.Padding(
-//                       padding: const pw.EdgeInsets.all(4),
-//                       child: pw.Text(
-//                         payload['carat']?.toString() ?? "—",
-//                         textAlign: pw.TextAlign.center,
-//                         style: pw.TextStyle(fontSize: 8),
-//                       ),
-//                     ),
-//                     pw.Padding(
-//                       padding: const pw.EdgeInsets.all(4),
-//                       child: pw.Text(
-//                         payload['kind']?.toString() ??
-//                             payload['type']?.toString() ??
-//                             "—",
-//                         textAlign: pw.TextAlign.center,
-//                         style: pw.TextStyle(fontSize: 8),
-//                       ),
-//                     ),
-//                     pw.Padding(
-//                       padding: const pw.EdgeInsets.all(4),
-//                       child: pw.Text(
-//                         payload['soldWeight']?.toString() ?? "—",
-//                         textAlign: pw.TextAlign.center,
-//                         style: pw.TextStyle(fontSize: 8, color: PdfColors.red),
-//                       ),
-//                     ),
-//                     pw.Padding(
-//                       padding: const pw.EdgeInsets.all(4),
-//                       child: pw.Text(
-//                         (item['remainingComponents'] as List<dynamic>?)
-//                                 ?.join(", ") ??
-//                             "—",
-//                         textAlign: pw.TextAlign.center,
-//                         style: pw.TextStyle(fontSize: 7),
-//                       ),
-//                     ),
-//                     pw.Padding(
-//                       padding: const pw.EdgeInsets.all(4),
-//                       child: pw.Text(
-//                         payload['notes']?.toString() ?? "—",
-//                         textAlign: pw.TextAlign.center,
-//                         style: pw.TextStyle(fontSize: 7),
-//                       ),
-//                     ),
-//                   ],
-//                 );
-//               }),
-//             ],
-//           ),
-//           pw.SizedBox(height: 10),
-//           pw.Text(
-//             "الإجماليات: العدد: $totalCount | الوزن: ${totalWeight.toStringAsFixed(2)} | الأجر: ${totalWage.toStringAsFixed(2)} | التكلفة: ${totalCost.toStringAsFixed(2)}",
-//             style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
-//             textAlign: pw.TextAlign.center,
-//           ),
-//         ],
-//       ),
-//     );
-
-//     await Printing.layoutPdf(
-//       onLayout: (format) async => pdf.save(),
-//     );
-//   }
-
-//   Future<void> _restoreRemainderToBalance({
-//     required QueryDocumentSnapshot doc,
-//     required String newStickerCode,
-//   }) async {
-//     final data = doc.data() as Map<String, dynamic>;
-//     final payload = Map<String, dynamic>.from(data['payload'] ?? {});
-//     final category = data['category']?.toString();
-
-//     if (category == null || category.isEmpty) {
-//       ScaffoldMessenger.of(context).showSnackBar(
-//         const SnackBar(content: Text('لا يمكن استعادة هذا العنصر بدون نوع')),
-//       );
-//       return;
-//     }
-
-//     final updatedPayload = Map<String, dynamic>.from(payload)
-//       ..['qrCode'] = newStickerCode
-//       ..['showQr'] = payload['showQr'] ?? true;
-
-//     try {
-//       await FS.saveItem(
-//         epcHex: newStickerCode,
-//         category: category,
-//         date: DateTime.now(),
-//         payload: updatedPayload,
-//         fromOpeningBalance: false,
-//       );
-
-//       await doc.reference.delete();
-//       await _printLabelForCategory(
-//         category: category,
-//         payload: updatedPayload,
-//       );
-
-//       if (!mounted) return;
-//       ScaffoldMessenger.of(context).showSnackBar(
-//         const SnackBar(
-//             content: Text('تمت استعادة العنصر وطباعة الاستيكر بنجاح')),
-//       );
-//     } catch (e) {
-//       if (!mounted) return;
-//       ScaffoldMessenger.of(context).showSnackBar(
-//         SnackBar(content: Text('فشل استعادة العنصر: ${e.toString()}')),
-//       );
-//     }
-//   }
-
-//   Future<void> _printLabelForCategory({
-//     required String category,
-//     required Map<String, dynamic> payload,
-//   }) async {
-//     final qrCode = payload['qrCode']?.toString().trim() ?? '';
-//     final showQr = (payload['showQr'] == false) ? 'false' : 'true';
-
-//     final layoutType = switch (category) {
-//       'gold' => 'gold',
-//       'bullion' => 'bullion',
-//       'gem' => 'gem',
-//       _ => 'gold'
-//     };
-//     final layout = await LabelLayoutStorage.load(layoutType);
-//     final prefs = await SharedPreferences.getInstance();
-//     final logo = prefs.getString('custom_logo_base64');
-
-//     switch (category) {
-//       case 'gold':
-//         await NewPrinterAPI.printGoldLabel(
-//           weight: payload['weight']?.toString(),
-//           carat: payload['carat']?.toString(),
-//           size: payload['size']?.toString(),
-//           showQr: showQr,
-//           qrCode: qrCode,
-//           customLogoBase64: logo,
-//           labelLayout: layout.toJson(),
-//         );
-//         break;
-//       case 'bullion':
-//         await NewPrinterAPI.printBullionLabel(
-//           weight: payload['weight']?.toString(),
-//           note1: payload['notes']?.toString() ?? payload['kind']?.toString(),
-//           note2: payload['type']?.toString(),
-//           showQr: showQr,
-//           qrCode: qrCode,
-//           customLogoBase64: logo,
-//           labelLayout: layout.toJson(),
-//         );
-//         break;
-//       case 'gem':
-//         await NewPrinterAPI.printGemLabel(
-//           gemType: payload['type']?.toString() ?? payload['kind']?.toString(),
-//           note1: payload['notes']?.toString(),
-//           note2: payload['carat']?.toString(),
-//           showQr: showQr,
-//           qrCode: qrCode,
-//           customLogoBase64: logo,
-//           labelLayout: layout.toJson(),
-//         );
-//         break;
-//       default:
-//         break;
-//     }
-//   }
-
-//   Future<void> _showRestoreDialog({
-//     required QueryDocumentSnapshot doc,
-//   }) async {
-//     final controller = TextEditingController();
-//     final data = doc.data() as Map<String, dynamic>;
-//     final payload = Map<String, dynamic>.from(data['payload'] ?? {});
-//     final currentCode = payload['qrCode']?.toString() ?? '';
-
-//     await showDialog(
-//       context: context,
-//       builder: (dialogContext) {
-//         return AlertDialog(
-//           title: Directionality(
-//             textDirection: ui.TextDirection.rtl,
-//             child: const Text('إدخال كود الاستيكر الجديد'),
-//           ),
-//           content: Directionality(
-//             textDirection: ui.TextDirection.rtl,
-//             child: TextField(
-//               controller: controller,
-//               decoration: InputDecoration(
-//                 hintText:
-//                     currentCode.isEmpty ? 'أدخل الكود الجديد' : currentCode,
-//                 labelText: 'الكود الجديد',
-//               ),
-//               textDirection: ui.TextDirection.rtl,
-//             ),
-//           ),
-//           actions: [
-//             TextButton(
-//               onPressed: () => Navigator.pop(dialogContext),
-//               child: const Text('إلغاء'),
-//             ),
-//             FilledButton(
-//               onPressed: () async {
-//                 final newCode = controller.text.trim();
-//                 if (newCode.isEmpty) {
-//                   ScaffoldMessenger.of(context).showSnackBar(
-//                     const SnackBar(content: Text('يرجى إدخال كود الاستيكر')),
-//                   );
-//                   return;
-//                 }
-//                 Navigator.pop(dialogContext);
-//                 await _restoreRemainderToBalance(
-//                   doc: doc,
-//                   newStickerCode: newCode,
-//                 );
-//               },
-//               child: const Text('حفظ وطباعة'),
-//             ),
-//           ],
-//         );
-//       },
-//     );
-//   }
-
-//   @override
-//   Widget build(BuildContext context) {
-//     final theme = Theme.of(context);
-//     Query q = FS.setRemaindersCol().orderBy('createdAt', descending: true);
-
-//     if (_selectedRange != null) {
-//       final startDate = DateTime(
-//         _selectedRange!.start.year,
-//         _selectedRange!.start.month,
-//         _selectedRange!.start.day,
-//       );
-
-//       final endDate = DateTime(
-//         _selectedRange!.end.year,
-//         _selectedRange!.end.month,
-//         _selectedRange!.end.day,
-//         23,
-//         59,
-//         59,
-//       );
-
-//       q = q
-//           .where('createdAt', isGreaterThanOrEqualTo: startDate)
-//           .where('createdAt', isLessThanOrEqualTo: endDate);
-//     }
-
-//     return Scaffold(
-//       appBar: AppBar(
-//         title: Text(_t("تقارير بقايا الأطقم", "Set Remainders Reports")),
-//         backgroundColor: const Color(0xFFD4AF37),
-//       ),
-//       floatingActionButton: FloatingActionButton(
-//         backgroundColor: const Color(0xFFD4AF37),
-//         child: const Icon(Icons.print),
-//         onPressed: _currentDocs.isEmpty ? null : _printReport,
-//       ),
-//       body: Container(
-//         margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-//         decoration: BoxDecoration(
-//           color: theme.colorScheme.surface,
-//           borderRadius: BorderRadius.circular(20),
-//           boxShadow: [
-//             BoxShadow(
-//               color: Colors.black.withOpacity(0.05),
-//               blurRadius: 10,
-//               offset: const Offset(0, 2),
-//             ),
-//           ],
-//         ),
-//         child: Column(
-//           children: [
-//             _HeaderWithRangePicker(
-//               title: '',
-//               onPick: () async {
-//                 final picked = await showDateRangePicker(
-//                   context: context,
-//                   firstDate: DateTime(2020),
-//                   lastDate: DateTime.now(),
-//                   initialDateRange: _selectedRange,
-//                 );
-//                 if (picked != null) setState(() => _selectedRange = picked);
-//               },
-//               range: _selectedRange,
-//               gradientColors: const [Color(0xFF9C27B0), Color(0xFF7B1FA2)],
-//               icon: Icons.inventory_2_outlined,
-//             ),
-//             Expanded(
-//               child: StreamBuilder<QuerySnapshot>(
-//                 stream: q.snapshots(),
-//                 builder: (ctx, snap) {
-//                   if (!snap.hasData) {
-//                     return const Center(child: CircularProgressIndicator());
-//                   }
-
-//                   final docs = snap.data!.docs;
-//                   if (docs.isEmpty) {
-//                     return _buildEmptyState(
-//                       icon: Icons.inventory_2_outlined,
-//                       title: _t('لا يوجد بقايا أطقم', 'No Set Remainders'),
-//                       subtitle: _t('لم يتم تسجيل أي بيع جزئي للأطقم',
-//                           'No partial set sales recorded'),
-//                     );
-//                   }
-
-//                   List<QueryDocumentSnapshot> filteredDocs = docs;
-
-//                   if (_selectedCategories.isNotEmpty) {
-//                     filteredDocs = docs.where((doc) {
-//                       final data = doc.data() as Map<String, dynamic>;
-//                       return _selectedCategories.contains(data['category']);
-//                     }).toList();
-//                   }
-
-//                   if (_selectedKinds.isNotEmpty) {
-//                     filteredDocs = filteredDocs.where((doc) {
-//                       final data = doc.data() as Map<String, dynamic>;
-//                       final kind = data['payload']?['kind'];
-//                       return _selectedKinds.contains(kind);
-//                     }).toList();
-//                   }
-
-//                   if (_selectedTypes.isNotEmpty) {
-//                     filteredDocs = filteredDocs.where((doc) {
-//                       final data = doc.data() as Map<String, dynamic>;
-//                       final type = data['payload']?['type'];
-//                       return _selectedTypes.contains(type);
-//                     }).toList();
-//                   }
-
-//                   final totals = _calcTotalsFromDocs(filteredDocs);
-
-//                   final allCategories = docs
-//                       .map(
-//                           (e) => (e.data() as Map<String, dynamic>)['category'])
-//                       .whereType<String>()
-//                       .toSet()
-//                       .toList();
-
-//                   final allKinds = docs
-//                       .map((e) => (e.data() as Map<String, dynamic>)['payload']
-//                           ?['kind'])
-//                       .whereType<String>()
-//                       .toSet()
-//                       .toList();
-
-//                   final allTypes = docs
-//                       .map((e) => (e.data() as Map<String, dynamic>)['payload']
-//                           ?['type'])
-//                       .whereType<String>()
-//                       .toSet()
-//                       .toList();
-
-//                   WidgetsBinding.instance.addPostFrameCallback((_) {
-//                     if (mounted) {
-//                       setState(() {
-//                         _currentDocs = filteredDocs;
-//                       });
-//                     }
-//                   });
-
-//                   return ListView(
-//                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-//                     children: [
-//                       if (allCategories.isNotEmpty)
-//                         Text(
-//                           _t('اختر القسم', 'Select Category'),
-//                           style: const TextStyle(
-//                               fontSize: 18, fontWeight: FontWeight.bold),
-//                         ),
-//                       const SizedBox(height: 8),
-//                       Wrap(
-//                         spacing: 8,
-//                         runSpacing: 4,
-//                         children: allCategories.map((cat) {
-//                           final selected = _selectedCategories.contains(cat);
-//                           return FilterChip(
-//                             label: Text(cat),
-//                             selected: selected,
-//                             onSelected: (val) {
-//                               setState(() {
-//                                 if (val) {
-//                                   _selectedCategories.add(cat);
-//                                 } else {
-//                                   _selectedCategories.remove(cat);
-//                                 }
-//                                 _selectedKinds.clear();
-//                                 _selectedTypes.clear();
-//                               });
-//                             },
-//                           );
-//                         }).toList(),
-//                       ),
-//                       const SizedBox(height: 8),
-//                       if (_selectedCategories.isNotEmpty &&
-//                           (allKinds.isNotEmpty || allTypes.isNotEmpty)) ...[
-//                         InkWell(
-//                           onTap: () {
-//                             setState(() {
-//                               _isTypeExpanded = !_isTypeExpanded;
-//                             });
-//                           },
-//                           child: Row(
-//                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-//                             children: [
-//                               Text(
-//                                 _t('اختر النوع', 'Select Type'),
-//                                 style: const TextStyle(
-//                                   fontSize: 18,
-//                                   fontWeight: FontWeight.bold,
-//                                 ),
-//                               ),
-//                               Icon(
-//                                 _isTypeExpanded
-//                                     ? Icons.keyboard_arrow_up
-//                                     : Icons.keyboard_arrow_down,
-//                               ),
-//                             ],
-//                           ),
-//                         ),
-//                         const SizedBox(height: 8),
-//                         AnimatedCrossFade(
-//                           duration: const Duration(milliseconds: 200),
-//                           crossFadeState: _isTypeExpanded
-//                               ? CrossFadeState.showFirst
-//                               : CrossFadeState.showSecond,
-//                           firstChild: Wrap(
-//                             spacing: 8,
-//                             runSpacing: 4,
-//                             children: [
-//                               if (_selectedCategories.contains("gold"))
-//                                 ...allKinds.map((kind) {
-//                                   final selected =
-//                                       _selectedKinds.contains(kind);
-//                                   return FilterChip(
-//                                     label: Text(kind),
-//                                     selected: selected,
-//                                     onSelected: (val) {
-//                                       setState(() {
-//                                         val
-//                                             ? _selectedKinds.add(kind)
-//                                             : _selectedKinds.remove(kind);
-//                                       });
-//                                     },
-//                                   );
-//                                 }),
-//                               if (_selectedCategories.contains("gem"))
-//                                 ...allTypes.map((type) {
-//                                   final selected =
-//                                       _selectedTypes.contains(type);
-//                                   return FilterChip(
-//                                     label: Text(type),
-//                                     selected: selected,
-//                                     onSelected: (val) {
-//                                       val
-//                                           ? _selectedTypes.add(type)
-//                                           : _selectedTypes.remove(type);
-//                                     },
-//                                   );
-//                                 }),
-//                             ],
-//                           ),
-//                           secondChild: const SizedBox(),
-//                         ),
-//                         const SizedBox(height: 12),
-//                       ],
-//                       _buildBarChart(totals, lang: _lang),
-//                       const SizedBox(height: 12),
-//                       _TotalsCard(totals: totals, lang: _lang),
-//                       const SizedBox(height: 12),
-//                       ...filteredDocs.map((d) {
-//                         final data = d.data() as Map<String, dynamic>;
-//                         return _buildItemCard(
-//                             context: context,
-//                             epcHex: data['epcHex'] ?? '',
-//                             category: data['category'] as String?,
-//                             createdAt:
-//                                 (data['createdAt'] as Timestamp?)?.toDate(),
-//                             payload: data['payload'] as Map<String, dynamic>?,
-//                             payment: data['payment'] as Map<String, dynamic>?,
-//                             theme: theme,
-//                             showPrice: false,
-//                             lang: _lang,
-//                             extraAction: IconButton(
-//                               tooltip:
-//                                   _t('إدخال استيكر جديد', 'Enter new sticker'),
-//                               icon: const Icon(Icons.add_box_outlined,
-//                                   color: Colors.white),
-//                               onPressed: () => _showRestoreDialog(doc: d),
-//                             ));
-//                       }),
-//                     ],
-//                   );
-//                 },
-//               ),
-//             ),
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-// }
 
 /* =========================
  * عناصر مشتركة
