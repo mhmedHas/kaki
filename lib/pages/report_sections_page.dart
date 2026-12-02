@@ -28,6 +28,7 @@ class _ReportSectionsPageState extends State<ReportSectionsPage> {
     ReportSection.entry: Icons.add_box,
     ReportSection.missing: Icons.report_problem,
     ReportSection.inventory: Icons.inventory,
+    ReportSection.items: Icons.category,
     ReportSection.updates: Icons.edit,
     ReportSection.sales: Icons.shopping_cart,
     ReportSection.sellersTotals: Icons.people,

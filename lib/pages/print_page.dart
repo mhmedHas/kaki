@@ -1027,31 +1027,29 @@ class PdfReport {
       border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
       defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
       columnWidths: const {
-        0: pw.FlexColumnWidth(2.5), // كود (قللناها شوية)
-        1: pw.FlexColumnWidth(1.0), // نوع
-        2: pw.FlexColumnWidth(1.5), // تاريخ
-        3: pw.FlexColumnWidth(1.0), // وزن
-        4: pw.FlexColumnWidth(1.0), // أجر
-        5: pw.FlexColumnWidth(0.8), // عيار
-        6: pw.FlexColumnWidth(1.2), // قطعة
-        7: pw.FlexColumnWidth(1.2), // تكلفة
-        8: pw.FlexColumnWidth(1.8), // مكونات
-        9: pw.FlexColumnWidth(2.0), // ملاحظات
+        0: pw.FlexColumnWidth(1.0), // QR
+        1: pw.FlexColumnWidth(2.7), // كود الشريحة
+        2: pw.FlexColumnWidth(1.2), // نوع
+        3: pw.FlexColumnWidth(1.6), // تاريخ
+        4: pw.FlexColumnWidth(1.2), // وزن
+        5: pw.FlexColumnWidth(1.2), // أجر
+        6: pw.FlexColumnWidth(0.9), // عيار
+        7: pw.FlexColumnWidth(1.5), // قطعة
+        8: pw.FlexColumnWidth(2.0), // مكونات
       },
       children: [
         pw.TableRow(
           decoration: pw.BoxDecoration(color: PdfColors.grey300),
           children: [
-            "كود",
+            "QR",
+            "كود الشريحة",
             "نوع",
             dateHeader,
             "وزن",
             "أجر",
             "عيار",
             "قطعة",
-            "تكلفة",
-            "مكونات",
-            "ملاحظات"
+            "مكونات"
           ]
               .map((e) => pw.Container(
                     height: 20, // 🔑 ارتفاع ثابت للهيدر
@@ -1066,7 +1064,23 @@ class PdfReport {
         ...items.map((item) {
           final date = _date(item[dateField]);
           final payload = _map(item['payload']);
+          final qrData = _str(payload['qrCode']).trim().isNotEmpty
+              ? _str(payload['qrCode']).trim()
+              : _str(item['epcHex']).trim();
           return pw.TableRow(children: [
+            pw.Container(
+              height: 24,
+              alignment: pw.Alignment.center,
+              padding: const pw.EdgeInsets.all(2),
+              child: qrData.isEmpty
+                  ? pw.Text("—", style: const pw.TextStyle(fontSize: 8))
+                  : pw.BarcodeWidget(
+                      barcode: pw.Barcode.qrCode(),
+                      data: qrData,
+                      width: 20,
+                      height: 20,
+                    ),
+            ),
             _buildCodeWidget(item),
             _cellText(translateCategory(item['category']?.toString())),
             _cellText(
@@ -1079,9 +1093,7 @@ class PdfReport {
                 : (payload['kind']?.toString().isNotEmpty == true
                     ? payload['kind'].toString()
                     : "—")),
-            _cellText(payload['cost']),
             _cellText(payload['setComponents']),
-            _cellText(payload['notes']),
           ]);
         }),
       ],
