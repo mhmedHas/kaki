@@ -7,6 +7,7 @@ environment:
   sdk: ">=3.3.0 <4.0.0"
 
 dependencies:
+  archive: ^3.6.1
   bluetooth_classic: ^0.0.4
   font_awesome_flutter: ^10.7.0
   http: ^1.2.0
@@ -63,6 +64,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_markdown: ^0.7.7+1
   excel: ^4.0.6
+  xml: ^6.6.1
 
 dev_dependencies:
 

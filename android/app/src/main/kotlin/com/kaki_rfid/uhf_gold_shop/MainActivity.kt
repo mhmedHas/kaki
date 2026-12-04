@@ -21,6 +21,11 @@ import androidx.core.app.ActivityCompat
 
 class MainActivity : FlutterActivity() {
 
+    private val INVENTORY_SAVE_CHANNEL = "gold/inventory_export"
+    private val INVENTORY_SAVE_REQUEST = 7421
+    private var inventorySaveResult: MethodChannel.Result? = null
+    private var inventorySaveBytes: ByteArray? = null
+
     private var eventsSink: EventChannel.EventSink? = null
     private var receiver: BroadcastReceiver? = null
     private var uhfService: UHFService? = null
@@ -274,6 +279,65 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, INVENTORY_SAVE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method != "saveFileToDevice") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                if (inventorySaveResult != null) {
+                    result.error("SAVE_IN_PROGRESS", "A file save is already in progress", null)
+                    return@setMethodCallHandler
+                }
+
+                val fileName = call.argument<String>("fileName") ?: "inventory.xlsx"
+                val fileBytes = call.argument<ByteArray>("bytes")
+                if (fileBytes == null) {
+                    result.error("MISSING_BYTES", "The Excel file is empty", null)
+                    return@setMethodCallHandler
+                }
+
+                inventorySaveResult = result
+                inventorySaveBytes = fileBytes
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    putExtra(Intent.EXTRA_TITLE, fileName)
+                }
+                try {
+                    startActivityForResult(intent, INVENTORY_SAVE_REQUEST)
+                } catch (error: Exception) {
+                    inventorySaveResult = null
+                    inventorySaveBytes = null
+                    result.error("SAVE_DIALOG_FAILED", error.message, null)
+                }
+            }
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == INVENTORY_SAVE_REQUEST) {
+            val pendingResult = inventorySaveResult
+            val bytes = inventorySaveBytes
+            inventorySaveResult = null
+            inventorySaveBytes = null
+
+            if (resultCode != RESULT_OK || data?.data == null) {
+                pendingResult?.success(false)
+                return
+            }
+            try {
+                val output = contentResolver.openOutputStream(data.data!!)
+                    ?: throw IllegalStateException("Could not open the selected file")
+                output.use { it.write(bytes ?: ByteArray(0)) }
+                pendingResult?.success(true)
+            } catch (error: Exception) {
+                pendingResult?.error("FILE_WRITE_FAILED", error.message, null)
+            }
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
