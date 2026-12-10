@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
@@ -1445,32 +1444,6 @@ class _GeneralBalancePageState extends State<GeneralBalancePage> {
 
             /// 🔹 QUICK VIEW
             _quickViewSection(),
-
-            const SizedBox(height: 16),
-
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                minimumSize: const Size.fromHeight(45),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(Icons.warning, color: Colors.white),
-              label: Text(
-                _t("عرض المفقود", "Show Missing"),
-                style: const TextStyle(color: Colors.white),
-              ),
-              onPressed: () {
-                _calculateMissingItems();
-
-                if (missingByDepartment.isEmpty) {
-                  _showNoMissingDialog();
-                } else {
-                  _showMissingDialog();
-                }
-              },
-            ),
 
             const SizedBox(height: 16),
             Directionality(
