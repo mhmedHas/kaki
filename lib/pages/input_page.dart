@@ -1531,6 +1531,9 @@ class _GoldFormState extends State<GoldForm> {
       msg = null;
     });
     try {
+      if (await FS.checkQrCodeExists(widget.qrController.text)) {
+        throw Exception('رقم QR مستخدم من قبل، غيّره ثم أعد الحفظ');
+      }
       final w = double.tryParse(weight.text) ?? 0;
       final wg = double.tryParse(wage.text) ?? 0;
       await FS.saveItem(
@@ -2544,6 +2547,9 @@ class _GemFormState extends State<GemForm> {
       msg = null;
     });
     try {
+      if (await FS.checkQrCodeExists(widget.qrController.text)) {
+        throw Exception('رقم QR مستخدم من قبل، غيّره ثم أعد الحفظ');
+      }
       await FS.saveItem(
         epcHex: widget.epcHex,
         category: 'gem',
@@ -3456,6 +3462,9 @@ class _BullionFormState extends State<BullionForm> {
       msg = null;
     });
     try {
+      if (await FS.checkQrCodeExists(widget.qrController.text)) {
+        throw Exception('رقم QR مستخدم من قبل، غيّره ثم أعد الحفظ');
+      }
       final w = double.tryParse(weight.text) ?? 0;
       final wg = double.tryParse(wage.text) ?? 0;
       await FS.saveItem(

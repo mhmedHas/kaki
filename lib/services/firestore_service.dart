@@ -3561,6 +3561,16 @@ class FS {
     });
   }
 
+  static Future<bool> checkQrCodeExists(String qrCode) async {
+    final cleanQrCode = qrCode.trim();
+    if (cleanQrCode.isEmpty) return false;
+    final snapshot = await itemsCol()
+        .where('payload.qrCode', isEqualTo: cleanQrCode)
+        .limit(1)
+        .get();
+    return snapshot.docs.isNotEmpty;
+  }
+
   static Future<int> getItemsCount() async {
     try {
       final snapshot = await itemsCol().get();
@@ -4107,6 +4117,19 @@ class FS {
 
       await salesCol().add(saleData);
       await salesHistoryCol().add(saleData);
+    }
+  }
+
+  static Future<void> clearInventory() async {
+    final snap = await invCol().get();
+    if (snap.docs.isEmpty) return;
+    for (var i = 0; i < snap.docs.length; i += 500) {
+      final batch = _db.batch();
+      final end = (i + 500 < snap.docs.length) ? i + 500 : snap.docs.length;
+      for (var j = i; j < end; j++) {
+        batch.delete(snap.docs[j].reference);
+      }
+      await batch.commit();
     }
   }
 

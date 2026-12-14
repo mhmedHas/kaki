@@ -12,7 +12,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xml/xml.dart';
-
 import '../services/firestore_service.dart';
 
 class ExclInventoryPage extends StatefulWidget {
