@@ -1174,7 +1174,6 @@
 //   }
 // }
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1249,7 +1248,7 @@ class _EditPageState extends State<EditPage> {
       )
       .toList();
 
-  File? selectedImage;
+  XFile? selectedImage;
   final ImagePicker _picker = ImagePicker();
 
   final Map<String, TextEditingController> controllers = {
@@ -1616,7 +1615,7 @@ class _EditPageState extends State<EditPage> {
     final xFile =
         await _picker.pickImage(source: ImageSource.camera, imageQuality: 85);
     if (xFile != null) {
-      setState(() => selectedImage = File(xFile.path));
+      setState(() => selectedImage = xFile);
     }
   }
 
@@ -1652,7 +1651,7 @@ class _EditPageState extends State<EditPage> {
       );
 
       // رفع بنفس الطريقة بالظبط
-      await storageRef.putFile(compressed, metadata);
+      await storageRef.putData(compressed, metadata);
 
       final url = await storageRef.getDownloadURL();
 

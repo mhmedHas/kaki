@@ -35,7 +35,7 @@ const { onRequest } = require("firebase-functions/v2/https");
 const axios = require("axios");
 const cheerio = require("cheerio");
 
-exports.goldPrices = onRequest(async (req, res) => {
+exports.goldPrices = onRequest({ cors: true }, async (req, res) => {
   try {
     const response = await axios.get("https://saudigoldprice.com/");
     const $ = cheerio.load(response.data);

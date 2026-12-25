@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 //import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:open_filex/open_filex.dart';
@@ -34,6 +35,10 @@ class _PdfReportsPageState extends State<PdfReportsPage> {
   }
 
   Future<void> _loadPdfFiles() async {
+    if (kIsWeb) {
+      if (mounted) setState(() => pdfFiles = []);
+      return;
+    }
     /*if (Platform.isAndroid) {
       final status = await Permission.manageExternalStorage.status;
 

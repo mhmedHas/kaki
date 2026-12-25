@@ -33,18 +33,6 @@ class _HardwareBarcodeListenerState extends State<HardwareBarcodeListener> {
   final StringBuffer _buf = StringBuffer();
   Timer? _timer;
   String _last = '';
-  late FocusNode _focusNode;
-
-  @override
-  void initState() {
-    super.initState();
-    _focusNode = FocusNode(debugLabel: 'HardwareBarcodeListener');
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _focusNode.requestFocus();
-      }
-    });
-  }
 
   void _flush() {
     final s = _buf.toString();
@@ -61,36 +49,40 @@ class _HardwareBarcodeListenerState extends State<HardwareBarcodeListener> {
     }
   }
 
-  void _onKey(RawKeyEvent e) {
-    if (e is! RawKeyDownEvent) return;
-
-    if (!_focusNode.hasFocus) {
-      _focusNode.requestFocus();
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext?.widget is EditableText ||
+        (focusContext?.mounted == true &&
+            focusContext!.findAncestorWidgetOfExactType<EditableText>() !=
+                null)) {
+      return KeyEventResult.ignored;
     }
 
     if (e.logicalKey == LogicalKeyboardKey.enter ||
         e.logicalKey == LogicalKeyboardKey.numpadEnter) {
       _timer?.cancel();
       _flush();
-      return;
+      return KeyEventResult.ignored;
     }
 
     final ch = e.character;
-    if (ch == null || ch.isEmpty) return;
-    if (ch.codeUnitAt(0) < 32) return; // تجاهل محارف التحكم
+    if (ch == null || ch.isEmpty) return KeyEventResult.ignored;
+    if (ch.codeUnitAt(0) < 32) return KeyEventResult.ignored;
 
     _buf.write(ch);
     _timer?.cancel();
     _timer = Timer(widget.timeout, _flush);
+    return KeyEventResult.ignored;
   }
 
   @override
   Widget build(BuildContext context) {
-    return RawKeyboardListener(
-      autofocus: true,
-      focusNode: _focusNode,
-      onKey: _onKey,
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: _onKey,
       child: Stack(
+        fit: StackFit.expand,
         children: [
           widget.child,
           if (widget.showDebugOverlay)
@@ -122,7 +114,6 @@ class _HardwareBarcodeListenerState extends State<HardwareBarcodeListener> {
   @override
   void dispose() {
     _timer?.cancel();
-    _focusNode.dispose();
     super.dispose();
   }
 }

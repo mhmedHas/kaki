@@ -6,6 +6,7 @@ import 'package:archive/archive.dart' as zip;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:excel/excel.dart' as xls;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:path_provider/path_provider.dart';
@@ -709,7 +710,7 @@ class _ExclInventoryPageState extends State<ExclInventoryPage> {
       final finalBytes = _addExcelHyperlinks(bytes, imageHyperlinks);
       final stamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
       final fileName = 'inventory_$stamp.xlsx';
-      if (saveToDevice && Platform.isAndroid) {
+      if (saveToDevice && !kIsWeb && Platform.isAndroid) {
         final saved = await _downloadChannel.invokeMethod<bool>(
           'saveFileToDevice',
           {'fileName': fileName, 'bytes': Uint8List.fromList(finalBytes)},
@@ -723,7 +724,7 @@ class _ExclInventoryPageState extends State<ExclInventoryPage> {
         }
       } else {
         String? savedPath;
-        if (saveToDevice) {
+        if (saveToDevice && !kIsWeb) {
           // Desktop: save straight into the Downloads folder when available.
           try {
             final downloads = await getDownloadsDirectory();
@@ -744,14 +745,19 @@ class _ExclInventoryPageState extends State<ExclInventoryPage> {
             ));
           }
         } else {
-          final directory = await getTemporaryDirectory();
-          final file = File('${directory.path}/$fileName');
-          await file.writeAsBytes(finalBytes, flush: true);
-          await Share.shareXFiles(
-            [XFile(file.path)],
+          await SharePlus.instance.share(ShareParams(
+            files: [
+              XFile.fromData(
+                Uint8List.fromList(finalBytes),
+                name: fileName,
+                mimeType:
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              ),
+            ],
             text: _t('تقرير المخزون الحالي (${rows.length} صنف)',
                 'Current inventory report (${rows.length} items)'),
-          );
+            downloadFallbackEnabled: true,
+          ));
         }
       }
     } on MissingPluginException {

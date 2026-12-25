@@ -1,6 +1,8 @@
 import 'dart:async';
 //import 'package:barcode/barcode.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import '../services/web_label_print.dart';
 //import 'package:intl/intl.dart';
 import '../services/new_printer_api.dart';
 import '../services/new_printer_status.dart';
@@ -13,17 +15,18 @@ import '../services/seuic_scanner_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uhf_gold_shop/pages/settings_page.dart';
 import 'dart:convert';
-import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../utils/image_compressor.dart';
+import '../utils/picked_image_preview.dart';
 import 'dart:ui' as ui;
 import 'package:bluetooth_classic/bluetooth_classic.dart';
 import 'package:bluetooth_classic/models/device.dart';
 import 'dart:typed_data';
 import 'label_layout_model.dart';
+
 
 class InputPage extends StatefulWidget {
   final bool fromOpeningBalance;
@@ -368,6 +371,10 @@ class _InputPageState extends State<InputPage> with TickerProviderStateMixin {
   // نقل دالة اختيار والاتصال بالطابعة
   Future<void> _selectAndConnectPrinter() async {
     _clearMessages();
+    if (kIsWeb) {
+      setState(() => _errorMessage = 'الاتصال المباشر بطابعة LPAPI متاح في تطبيق أندرويد.');
+      return;
+    }
     try {
       final printers = await NewPrinterAPI.getBluetoothPrinters();
       if (printers.isEmpty) {
@@ -660,6 +667,14 @@ class _InputPageState extends State<InputPage> with TickerProviderStateMixin {
   }
 
   Future<void> connectToScale() async {
+    if (kIsWeb) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('اتصال الميزان بالبلوتوث متاح من تطبيق أندرويد. أدخل الوزن يدويًا في الويب.'),
+        ));
+      }
+      return;
+    }
     // ✅ لو كان في اتصال قديم، قطعه الأول
     if (isConnected) {
       await _weightDataSubscription?.cancel();
@@ -807,8 +822,18 @@ class _InputPageState extends State<InputPage> with TickerProviderStateMixin {
           ),
           child: Column(
             children: [
-              // إضافة شريط حالة الطابعة في الأعلى (نقل من printer_page)
-              Card(
+              if (kIsWeb)
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Row(children: [
+                      Icon(Icons.print_outlined, color: Color(0xFFD4AF37)),
+                      SizedBox(width: 12),
+                      Expanded(child: Text('الطباعة عبر المتصفح. استخدم زر طباعة الليبل واختر طابعة يدعمها جهازك. اتصال LPAPI المباشر متاح في تطبيق أندرويد.')),
+                    ]),
+                  ),
+                )
+              else Card(
                 color: _isPrinterConnected
                     ? Colors.green.shade50
                     : Colors.red.shade50,
@@ -995,6 +1020,27 @@ class _InputPageState extends State<InputPage> with TickerProviderStateMixin {
   }
 
   // نقل دالة الطباعة للذهب (يمكن تخصيص للأخرى)
+  Future<void> _printWebLabel(String type, Map<String, String> values) async {
+    _clearMessages();
+    setState(() => _isPrinting = true);
+    try {
+      final layout = await LabelLayoutStorage.load(type);
+      final prefs = await SharedPreferences.getInstance();
+      final printed = await WebLabelPrint.printLabel(
+        layout: layout,
+        values: values,
+        logoBase64: prefs.getString('custom_logo_base64'),
+      );
+      if (mounted && !printed) {
+        setState(() => _errorMessage = 'لم تكتمل الطباعة. تحقق من خيارات الطباعة في المتصفح.');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _errorMessage = 'تعذرت طباعة الليبل: $e');
+    } finally {
+      if (mounted) setState(() => _isPrinting = false);
+    }
+  }
+
   Future<void> _printGoldLabel({
     String? weight,
     String? carat,
@@ -1002,6 +1048,12 @@ class _InputPageState extends State<InputPage> with TickerProviderStateMixin {
     required String showQr,
     required String qrCode,
   }) async {
+    if (kIsWeb) {
+      return _printWebLabel('gold', {
+        'weight': weight ?? '', 'carat': carat ?? '', 'size': size ?? '',
+        'qrCode_text': qrCode, 'qr': showQr == 'true' ? qrCode : '',
+      });
+    }
     _clearMessages();
 
     setState(() => _isPrinting = true);
@@ -1044,6 +1096,12 @@ class _InputPageState extends State<InputPage> with TickerProviderStateMixin {
     required String showQr,
     required String qrCode,
   }) async {
+    if (kIsWeb) {
+      return _printWebLabel('bullion', {
+        'weight': weight ?? '', 'note1': note1 ?? '', 'note2': note2 ?? '',
+        'qrCode_text': qrCode, 'qr': showQr == 'true' ? qrCode : '',
+      });
+    }
     _clearMessages();
 
     setState(() => _isPrinting = true);
@@ -1087,6 +1145,12 @@ class _InputPageState extends State<InputPage> with TickerProviderStateMixin {
     required String showQr,
     required String qrCode,
   }) async {
+    if (kIsWeb) {
+      return _printWebLabel('gem', {
+        'gemType': gemType ?? '', 'note1': note1 ?? '', 'note2': note2 ?? '',
+        'qrCode_text': qrCode, 'qr': showQr == 'true' ? qrCode : '',
+      });
+    }
     _clearMessages();
 
     setState(() => _isPrinting = true);
@@ -1182,7 +1246,7 @@ class _GoldFormState extends State<GoldForm> {
   String? selectedGoldType = 'خاتم';
   bool showSetComponents = false;
   List<String> selectedSetComponents = [];
-  File? selectedImage;
+  XFile? selectedImage;
   bool _pinImage = false; // تثبيت الصورة
   bool _autoWeightMode = false; // false = يدوي، true = من الميزان
   StreamSubscription<String>? _weightSub;
@@ -1612,7 +1676,7 @@ class _GoldFormState extends State<GoldForm> {
 
     if (xFile != null) {
       setState(() {
-        selectedImage = File(xFile.path);
+        selectedImage = xFile;
       });
     }
   }
@@ -1643,7 +1707,7 @@ class _GoldFormState extends State<GoldForm> {
         cacheControl: 'public,max-age=300',
       );
 
-      await storageRef.putFile(compressed, metadata);
+      await storageRef.putData(compressed, metadata);
       final url = await storageRef.getDownloadURL();
 
       await FS.uploadImage(widget.epcHex, {
@@ -1898,8 +1962,8 @@ class _GoldFormState extends State<GoldForm> {
                     const SizedBox(height: 16),
                     SizedBox(
                       height: 200,
-                      child: Image.file(
-                        selectedImage!,
+                      child: PickedImagePreview(
+                        image: selectedImage!,
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -2310,7 +2374,7 @@ class _GemFormState extends State<GemForm> {
   // ✅ متغيرات QR
   bool showQr = true; // true = QR, false = Barcode
   CodeDisplayMode _displayMode = CodeDisplayMode.qr;
-  File? selectedImage;
+  XFile? selectedImage;
   bool _pinImage = false; // تثبيت الصورة
   LabelProfile? _activeProfile; // البروفايل المختار حالياً
 
@@ -2636,7 +2700,7 @@ class _GemFormState extends State<GemForm> {
 
     if (xFile != null) {
       setState(() {
-        selectedImage = File(xFile.path);
+        selectedImage = xFile;
       });
     }
   }
@@ -2667,7 +2731,7 @@ class _GemFormState extends State<GemForm> {
         cacheControl: 'public,max-age=300',
       );
 
-      await storageRef.putFile(compressed, metadata);
+      await storageRef.putData(compressed, metadata);
       final url = await storageRef.getDownloadURL();
 
       await FS.uploadImage(widget.epcHex, {
@@ -2761,8 +2825,8 @@ class _GemFormState extends State<GemForm> {
                     const SizedBox(height: 16),
                     SizedBox(
                       height: 200,
-                      child: Image.file(
-                        selectedImage!,
+                      child: PickedImagePreview(
+                        image: selectedImage!,
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -3193,7 +3257,7 @@ class _BullionFormState extends State<BullionForm> {
   final notes = TextEditingController();
   bool busy = false;
   String? msg;
-  File? selectedImage;
+  XFile? selectedImage;
   bool _pinImage = false; // تثبيت الصورة
   LabelProfile? _activeProfile; // البروفايل المختار حالياً
 
@@ -3552,7 +3616,7 @@ class _BullionFormState extends State<BullionForm> {
 
     if (xFile != null) {
       setState(() {
-        selectedImage = File(xFile.path);
+        selectedImage = xFile;
       });
     }
   }
@@ -3583,7 +3647,7 @@ class _BullionFormState extends State<BullionForm> {
         cacheControl: 'public,max-age=300',
       );
 
-      await storageRef.putFile(compressed, metadata);
+      await storageRef.putData(compressed, metadata);
       final url = await storageRef.getDownloadURL();
 
       await FS.uploadImage(widget.epcHex, {
@@ -3734,8 +3798,8 @@ class _BullionFormState extends State<BullionForm> {
                     const SizedBox(height: 16),
                     SizedBox(
                       height: 200,
-                      child: Image.file(
-                        selectedImage!,
+                      child: PickedImagePreview(
+                        image: selectedImage!,
                         fit: BoxFit.cover,
                       ),
                     ),

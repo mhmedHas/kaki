@@ -1,10 +1,12 @@
 import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.gms.google-services")
     id("dev.flutter.flutter-gradle-plugin")
 }
+
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
@@ -21,10 +23,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
-    }
-
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.kaki_rfid.uhf_gold_shop"
@@ -35,6 +33,7 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
+
     signingConfigs {
         create("release") {
             keyAlias = keystoreProperties["keyAlias"] as String
@@ -43,6 +42,7 @@ android {
             storePassword = keystoreProperties["storePassword"] as String
         }
     }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
@@ -54,12 +54,18 @@ android {
             )
         }
     }
+}
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+    }
 }
 
 flutter {
     source = "../.."
 }
+
 dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.3.0"))
     implementation("com.google.firebase:firebase-analytics")
@@ -68,11 +74,9 @@ dependencies {
     implementation(files("libs/touch.jar"))
     implementation(files("libs/misc.jar"))
 
-
     // Print library
-    implementation (files("libs/4.0.2-release.aar"))
-    implementation (files("libs/image-1.9.5.aar"))
-    //implementation (files("libs/LPAPI-2019-11-20-R.jar"))
-    implementation (files("libs/LPAPI-2026-01-08-R.jar"))
-
+    implementation(files("libs/4.0.2-release.aar"))
+    implementation(files("libs/image-1.9.5.aar"))
+    //implementation(files("libs/LPAPI-2019-11-20-R.jar"))
+    implementation(files("libs/LPAPI-2026-01-08-R.jar"))
 }

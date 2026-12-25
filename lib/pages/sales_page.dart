@@ -99,25 +99,7 @@ class _SalesPageState extends State<SalesPage> {
     _loadUserNames();
     _fetchGoldPrices();
 
-    _tagSubscription = SeuicUhfService.tagStream.listen((tag) async {
-      final epc = tag;
-      final result = await FS.epcandcode(epc);
-
-      if (!epcs.contains(epc) &&
-          !epcs.contains(result?['epcHex']) &&
-          !epcs.contains(result?['qrCode'])) {
-        setState(() {
-          epcs.add(epc);
-          paymentTypes[epc] = null;
-          cashControllers[epc] = TextEditingController();
-          visaControllers[epc] = TextEditingController();
-          totals[epc] = 0;
-          piecePrices[epc] = 0;
-          saleMode[epc] = 'كامل';
-        });
-        _loadItemData(epc);
-      }
-    });
+    _tagSubscription = SeuicUhfService.tagStream.listen(_addEpc);
     SeuicUhfService.open();
   }
 
@@ -1168,9 +1150,19 @@ class _SalesPageState extends State<SalesPage> {
     );
   }
 
-  void _addEpc(String epc) async {
+  Future<void> _addEpc(String value) async {
+    final epc = value.trim();
     if (epc.isEmpty) return;
-    final result = await FS.epcandcode(epc);
+    Map<String, dynamic>? result;
+    try {
+      result = await FS.epcandcode(epc);
+    } catch (_) {
+      if (!mounted) return;
+      showAppMessage(context,
+          _t('تعذر البحث عن الشريحة. حاول مرة أخرى.', 'Could not look up the tag. Please try again.'));
+      return;
+    }
+    if (!mounted) return;
 
     if (epcs.contains(epc) ||
         epcs.contains(epc.trim().toUpperCase()) ||
@@ -1196,17 +1188,27 @@ class _SalesPageState extends State<SalesPage> {
     _loadItemData(epc);
   }
 
-  void _showManualEpcDialog() {
-    final controller = TextEditingController();
-
-    showDialog(
+  Future<void> _showManualEpcDialog() async {
+    final formKey = GlobalKey<FormState>();
+    var value = '';
+    final entered = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(_t("إضافة شريحة يدويًا", "Add Tag Manually")),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: _t("رقم الشريحة (EPC)", "Tag EPC"),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: _t("رقم الشريحة (EPC)", "Tag EPC"),
+            ),
+            onChanged: (text) => value = text,
+            validator: (text) => (text?.trim().isEmpty ?? true)
+                ? _t('أدخل رقم الشريحة', 'Enter the tag number')
+                : null,
+            onFieldSubmitted: (_) {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, value);
+            },
           ),
         ),
         actions: [
@@ -1216,18 +1218,14 @@ class _SalesPageState extends State<SalesPage> {
           ),
           ElevatedButton(
             onPressed: () {
-              Navigator.pop(ctx);
-              AddEpcManualy(controller.text);
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, value);
             },
             child: Text(_t("إضافة", "Add")),
           ),
         ],
       ),
     );
-  }
-
-  void AddEpcManualy(String Epc) {
-    SeuicUhfService.addEpcManualy(Epc);
+    if (mounted && entered != null) await _addEpc(entered);
   }
 
   Widget _buildItemCard(String epc, Map<String, dynamic>? itemData) {

@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 
@@ -30,7 +31,8 @@ class SeuicUhfService {
   static StreamSubscription<dynamic>? _subscription;
   static final StreamController<String> _tagController = StreamController<String>.broadcast();
   // Stream للاستماع للشرائح المقروءة
-  static Stream<String> get tagStream => _tagController.stream;
+  static Stream<String> get tagStream =>
+      kIsWeb ? const Stream<String>.empty() : _tagController.stream;
 
 
   /*// Stream أساسي للـ List
@@ -41,6 +43,7 @@ class SeuicUhfService {
 
 
   static Future<void> initialize() async {
+    if (kIsWeb) return;
     _subscription = _eventChannel.receiveBroadcastStream().listen(
           (dynamic data) {
             /*if (data is List) {
@@ -76,6 +79,7 @@ class SeuicUhfService {
   }
 
   static Future<bool> openUhfApp() async {
+    if (kIsWeb) return false;
     try {
       await _debugChannel.invokeMethod('openUhfApp');
       return true;
@@ -85,6 +89,7 @@ class SeuicUhfService {
   }
 
   static Future<bool> open() async {
+    if (kIsWeb) return false;
     try {
       await initialize();
       return await _channel.invokeMethod('open') ?? false;
@@ -93,6 +98,7 @@ class SeuicUhfService {
     }
   }
   static Future<bool> open1() async {
+    if (kIsWeb) return false;
     try {
       //await initialize();
       return await _channel.invokeMethod('open') ?? false;
@@ -101,6 +107,7 @@ class SeuicUhfService {
     }
   }
   static void listenForInitStatus(BuildContext context) {
+    if (kIsWeb) return;
     _statusChannel.setMethodCallHandler((call) async {
       if (call.method == "initStatus") {
         final status = call.arguments.toString();
@@ -140,6 +147,7 @@ class SeuicUhfService {
 
 
   static Future<void> close() async {
+    if (kIsWeb) return;
     try {
       dispose();
       await _channel.invokeMethod('close');
@@ -149,6 +157,7 @@ class SeuicUhfService {
   }
 
   static Future<String?> getFirmwareVersion() async {
+    if (kIsWeb) return null;
     try {
       return await _channel.invokeMethod('getFirmwareVersion');
     } catch (e) {
@@ -157,6 +166,7 @@ class SeuicUhfService {
   }
 
   static Future<String?> getTemperature() async {
+    if (kIsWeb) return null;
     try {
       return await _channel.invokeMethod('getTemperature');
     } catch (e) {
@@ -165,6 +175,7 @@ class SeuicUhfService {
   }
 
   static Future<int> getPower() async {
+    if (kIsWeb) return 0;
     try {
       return await _channel.invokeMethod('getPower') ?? 0;
     } catch (e) {
@@ -180,6 +191,7 @@ class SeuicUhfService {
     }
   }*/
   static Future<bool> setPower(int power) async {
+    if (kIsWeb) return false;
     try {
       // تحقق أولاً لو الـ UHF مفتوح (عبر getPower كـ proxy)
       final currentPower = await getPower();
@@ -198,6 +210,7 @@ class SeuicUhfService {
   }
 
   static Future<String?> getRegion() async {
+    if (kIsWeb) return null;
     try {
       return await _channel.invokeMethod('getRegion');
     } catch (e) {
@@ -206,6 +219,7 @@ class SeuicUhfService {
   }
 
   static Future<bool> setRegion(String region) async {
+    if (kIsWeb) return false;
     try {
       return await _channel.invokeMethod('setRegion', {'region': region}) ?? false;
     } catch (e) {
@@ -214,6 +228,7 @@ class SeuicUhfService {
   }
 
   static Future<String?> inventoryOnce({int timeout = 5000}) async {
+    if (kIsWeb) return null;
     try {
       // بدء القراءة عبر التطبيق الأساسي
       await _channel.invokeMethod('inventoryOnce', {'timeout': timeout});
@@ -244,6 +259,7 @@ class SeuicUhfService {
   }
 
   static Future<bool> inventoryStart() async {
+    if (kIsWeb) return false;
     try {
       return await _channel.invokeMethod('inventoryStart') ?? false;
     } catch (e) {
@@ -252,6 +268,7 @@ class SeuicUhfService {
   }
 
   static Future<bool> inventoryStop() async {
+    if (kIsWeb) return false;
     try {
       return await _channel.invokeMethod('inventoryStop') ?? false;
     } catch (e) {
@@ -260,6 +277,7 @@ class SeuicUhfService {
   }
 
   static Future<int> getTagIDCount() async {
+    if (kIsWeb) return 0;
     try {
       return await _channel.invokeMethod('getTagIDCount') ?? 0;
     } catch (e) {
@@ -268,6 +286,7 @@ class SeuicUhfService {
   }
 
   static Future<List<String>> getTagIDs() async {
+    if (kIsWeb) return [];
     try {
       final result = await _channel.invokeMethod('getTagIDs');
       return (result as List?)?.cast<String>() ?? [];
@@ -283,6 +302,7 @@ class SeuicUhfService {
     int offset = 0,
     required String data,
   }) async {
+    if (kIsWeb) return false;
     try {
       return await _channel.invokeMethod('writeTagData', {
         'epc': epc,
@@ -303,6 +323,7 @@ class SeuicUhfService {
     int offset = 0,
     int length = 32,
   }) async {
+    if (kIsWeb) return null;
     try {
       return await _channel.invokeMethod('readTagData', {
         'epc': epc,

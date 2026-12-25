@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 
 /// Flutter API layer للطابعة الجديدة (LPAPI-2026-01-08-R)
 /// بنفس شكل printer_api.dart تماماً – يستخدم MethodChannel("new_printer")
@@ -9,6 +10,7 @@ class NewPrinterAPI {
   //  البحث عن الطابعات
   // ─────────────────────────────────────────────────────────────────────
   static Future<List<Map<String, String>>> getBluetoothPrinters() async {
+    if (kIsWeb) return [];
     try {
       final List result =
       await _channel.invokeMethod('scanBluetoothPrinters');
@@ -23,6 +25,7 @@ class NewPrinterAPI {
   //  الاتصال بطابعة
   // ─────────────────────────────────────────────────────────────────────
   static Future<bool> connectBluetooth(String mac) async {
+    if (kIsWeb) return false;
     try {
       final bool result =
       await _channel.invokeMethod('connectBluetooth', {'mac': mac});
@@ -37,6 +40,7 @@ class NewPrinterAPI {
   //  قطع الاتصال
   // ─────────────────────────────────────────────────────────────────────
   static Future<bool> disconnect() async {
+    if (kIsWeb) return false;
     try {
       final bool result =
       await _channel.invokeMethod('disconnectPrinter');
@@ -59,6 +63,7 @@ class NewPrinterAPI {
     String? customLogoBase64,
     Map<String, dynamic>? labelLayout,
   }) async {
+    if (kIsWeb) return false;
     try {
       final bool result = await _channel.invokeMethod('printGoldLabel', {
         'weight': weight,
@@ -88,6 +93,7 @@ class NewPrinterAPI {
     String? customLogoBase64,
     Map<String, dynamic>? labelLayout,
   }) async {
+    if (kIsWeb) return false;
     try {
       final bool result = await _channel.invokeMethod('printBullionLabel', {
         'weight': weight,
@@ -117,6 +123,7 @@ class NewPrinterAPI {
     String? customLogoBase64,
     Map<String, dynamic>? labelLayout,
   }) async {
+    if (kIsWeb) return false;
     try {
       final bool result = await _channel.invokeMethod('printGemLabel', {
         'gemType': gemType,
@@ -138,6 +145,7 @@ class NewPrinterAPI {
   //  حالة الاتصال
   // ─────────────────────────────────────────────────────────────────────
   static Future<bool> isConnected() async {
+    if (kIsWeb) return false;
     try {
       final bool result =
       await _channel.invokeMethod('isPrinterConnected');

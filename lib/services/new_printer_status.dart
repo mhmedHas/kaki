@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 
 class NewPrinterStatus {
   final String status;
@@ -21,7 +22,7 @@ class NewPrinterStatusListener {
   static const _channel = EventChannel('new_printer_status');
 
   static Stream<NewPrinterStatus> getStream() {
-    return _channel.receiveBroadcastStream().map((event) {
+    return (kIsWeb ? const Stream<dynamic>.empty() : _channel.receiveBroadcastStream()).map((event) {
       return NewPrinterStatus.fromMap(event);
     });
   }

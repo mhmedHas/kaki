@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 
 class SeuicScannerService {
   static const MethodChannel _channel = MethodChannel('com.seuic.scanner');
@@ -72,7 +73,7 @@ class SeuicScannerService {
   }
 
   static Stream<Map<String, dynamic>> get scanStream =>
-      _eventChannel.receiveBroadcastStream().map((event) {
+      (kIsWeb ? const Stream<dynamic>.empty() : _eventChannel.receiveBroadcastStream()).map((event) {
         return {
           'barcode': event['barcode'] ?? '',
           'codeType': event['codeType'] ?? '',

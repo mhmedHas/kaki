@@ -13,10 +13,10 @@ import '../services/new_printer_api.dart';
 import '../services/new_printer_status.dart';
 import 'dart:async';
 import 'label_layout_model.dart';
-import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import '../utils/image_compressor.dart';
+import '../utils/picked_image_preview.dart';
 
 class RemainingKitsPage extends StatefulWidget {
   const RemainingKitsPage({super.key});
@@ -68,7 +68,7 @@ class _RemainingKitsPageState extends State<RemainingKitsPage> {
 
   final GlobalKey<FormState> _itemFormKey = GlobalKey<FormState>();
 
-  File? _selectedImage;
+  XFile? _selectedImage;
   bool _pinImage = false;
 
   // ✅ فقط إجمالي الجرامات
@@ -522,7 +522,7 @@ class _RemainingKitsPageState extends State<RemainingKitsPage> {
         cacheControl: 'public,max-age=300',
       );
 
-      await storageRef.putFile(compressed, metadata);
+      await storageRef.putData(compressed, metadata);
       final url = await storageRef.getDownloadURL();
 
       await FS.uploadImage(epcHex, {
@@ -834,7 +834,7 @@ class _RemainingKitsPageState extends State<RemainingKitsPage> {
     if (xFile != null) {
       if (!mounted) return;
       setState(() {
-        _selectedImage = File(xFile.path);
+        _selectedImage = xFile;
       });
     }
   }
@@ -1623,10 +1623,7 @@ class _RemainingKitsPageState extends State<RemainingKitsPage> {
                     Center(
                       child: SizedBox(
                         height: 200,
-                        child: Image.file(
-                          _selectedImage!,
-                          fit: BoxFit.cover,
-                        ),
+                        child: PickedImagePreview(image: _selectedImage!),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -2140,10 +2137,7 @@ class _RemainingKitsPageState extends State<RemainingKitsPage> {
                     Center(
                       child: SizedBox(
                         height: 200,
-                        child: Image.file(
-                          _selectedImage!,
-                          fit: BoxFit.cover,
-                        ),
+                        child: PickedImagePreview(image: _selectedImage!),
                       ),
                     ),
                     const SizedBox(height: 10),

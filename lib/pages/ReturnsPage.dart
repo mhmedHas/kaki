@@ -855,7 +855,6 @@
 //   }
 // }
 import 'dart:async';
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -871,6 +870,7 @@ import '../services/seuic_uhf_service.dart';
 import '../services/new_printer_api.dart';
 import '../services/new_printer_status.dart';
 import '../utils/image_compressor.dart';
+import '../utils/picked_image_preview.dart';
 import 'label_layout_model.dart'; // تأكد من المسار الصحيح
 
 // ====================================================================
@@ -1292,7 +1292,7 @@ class _ReturnEntryPageState extends State<ReturnEntryPage> {
   bool _useScanner = false;
 
   // ===== الصورة =====
-  File? _selectedImage;
+  XFile? _selectedImage;
   bool _pinImage = false;
 
   // ===== الشريحة الجديدة =====
@@ -1657,7 +1657,7 @@ class _ReturnEntryPageState extends State<ReturnEntryPage> {
     final xFile = await picker.pickImage(source: ImageSource.camera);
     if (xFile != null) {
       setState(() {
-        _selectedImage = File(xFile.path);
+        _selectedImage = xFile;
       });
     }
   }
@@ -1685,7 +1685,7 @@ class _ReturnEntryPageState extends State<ReturnEntryPage> {
         contentType: 'image/jpeg',
         cacheControl: 'public,max-age=300',
       );
-      await storageRef.putFile(compressed, metadata);
+      await storageRef.putData(compressed, metadata);
       final url = await storageRef.getDownloadURL();
       await FS.uploadImage(epcHex, {
         'images': FieldValue.arrayUnion([url]),
@@ -2193,10 +2193,7 @@ class _ReturnEntryPageState extends State<ReturnEntryPage> {
                       Center(
                         child: SizedBox(
                           height: 200,
-                          child: Image.file(
-                            _selectedImage!,
-                            fit: BoxFit.cover,
-                          ),
+                          child: PickedImagePreview(image: _selectedImage!),
                         ),
                       ),
                       const SizedBox(height: 10),

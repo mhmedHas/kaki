@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../services/firestore_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../widgets/responsive_menu_grid.dart';
 
 // ============================================================
 // صفحة الكسر الرئيسية - شراء + تقارير فقط
@@ -75,12 +76,13 @@ class _ScrapPageState extends State<ScrapPage> {
               ),
               const SizedBox(height: 20),
               Expanded(
-                child: GridView.count(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  childAspectRatio: 1.1,
-                  children: [
+                child: SingleChildScrollView(
+                  child: ResponsiveMenuGrid(
+                    mobileColumns: 2,
+                    spacing: 16,
+                    mobileAspectRatio: 1.1,
+                    desktopExtent: 140,
+                    children: [
                     _buildMenuCard(
                       icon: Icons.shopping_cart,
                       label: _t("شراء كسر", "Buy Scrap"),
@@ -93,7 +95,8 @@ class _ScrapPageState extends State<ScrapPage> {
                       color: Colors.purple,
                       page: const ScrapReports(),
                     ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],

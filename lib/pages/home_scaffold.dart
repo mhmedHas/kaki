@@ -86,6 +86,7 @@ class _HomeScaffoldState extends State<HomeScaffold> {
   String _lang = 'ar';
   String? _userEmail;
   bool _hasRemainingKits = false;
+  late Future<Map<int, double>> _goldPricesFuture;
 
   @override
   void initState() {
@@ -93,6 +94,7 @@ class _HomeScaffoldState extends State<HomeScaffold> {
     _loadLang();
     _loadUserEmail();
     _checkRemainingKits();
+    _goldPricesFuture = fetchGoldPrices();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       FS.listenForTransfers(context);
@@ -220,16 +222,17 @@ class _HomeScaffoldState extends State<HomeScaffold> {
           width: 0.7,
         ),
       ),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 8,
+        runSpacing: 4,
         children: [
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFFD4AF37),
-              ),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFFD4AF37),
             ),
           ),
           Text(
@@ -482,27 +485,29 @@ class _HomeScaffoldState extends State<HomeScaffold> {
                 ),
               ],
             ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _t('app_name', _lang),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _t('app_name', _lang),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
                   ),
-                ),
-                Text(
-                  _userEmail ?? '...',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
+                  Text(
+                    _userEmail ?? '...',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+                ],
+              ),
             ),
             IconButton(
               icon: const Icon(Icons.storefront_rounded, color: Colors.white),
@@ -529,293 +534,320 @@ class _HomeScaffoldState extends State<HomeScaffold> {
                   ],
                 ),
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Column(
-                  children: [
-                    FutureBuilder<Map<int, double>>(
-                      future: fetchGoldPrices(),
-                      builder: (context, snapshot) {
-                        if (!snapshot.hasData) {
-                          return const Center(
-                              child: CircularProgressIndicator());
-                        }
-
-                        final prices = snapshot.data!;
-
-                        return Directionality(
-                          textDirection: TextDirection.rtl,
-                          child: Container(
-                            margin: const EdgeInsets.all(12),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFFBF5),
-                              borderRadius: BorderRadius.circular(22),
-                              boxShadow: const [
-                                BoxShadow(
-                                    color: Colors.black12,
-                                    blurRadius: 8,
-                                    offset: Offset(0, 4)),
-                              ],
-                            ),
-                            child: Column(
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                        child:
-                                            _goldTile('عيار 18', prices[18]!)),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                        child:
-                                            _goldTile('عيار 21', prices[21]!)),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                        child:
-                                            _goldTile('عيار 22', prices[22]!)),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                        child:
-                                            _goldTile('عيار 24', prices[24]!)),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-
-                    // ✅ الأزرار العلوية الأربعة مع زر بقايا الأطقم في المنتصف
-                    // الصف الأول: التقارير + الافتتاحي
-                    Row(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 84),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 900),
+                    child: Column(
                       children: [
-                        Expanded(
-                          child: _buildMenuCard(
-                            context,
-                            icon: Icons.bar_chart_rounded,
-                            label: _t('reports', _lang),
-                            page: const ReportsPage(),
-                            // تصغير الأزرار عند ظهور زر بقايا الأطقم
-                            aspectRatio: _hasRemainingKits ? 3.5 : 2.8,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: _buildMenuCard(
-                            context,
-                            icon: Icons.account_balance_wallet,
-                            label: _t('opening', _lang),
-                            page: const OpeningBalanceEntryPage(),
-                            aspectRatio: _hasRemainingKits ? 3.5 : 2.8,
-                          ),
-                        ),
-                      ],
-                    ),
+                        FutureBuilder<Map<int, double>>(
+                          future: _goldPricesFuture,
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState ==
+                                ConnectionState.waiting) {
+                              return const Center(
+                                  child: CircularProgressIndicator());
+                            }
 
-                    const SizedBox(height: 1),
-
-                    // ✅ زر بقايا الأطقم في المنتصف
-                    if (_hasRemainingKits) ...[
-                      SizedBox(
-                        width: 200,
-                        height: 50,
-                        child: GestureDetector(
-                          onTap: _openRemainingKitsPage,
-                          child: Card(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            elevation: 4,
-                            color: const Color(0xFFD4AF37).withOpacity(0.9),
-                            child: Center(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.inventory_2_outlined,
-                                    size: 26,
-                                    color: Colors.white,
+                            final prices = snapshot.data;
+                            if (snapshot.hasError ||
+                                prices == null ||
+                                prices.values.any((price) => price <= 0)) {
+                              return Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: TextButton.icon(
+                                  onPressed: () => setState(() {
+                                    _goldPricesFuture = fetchGoldPrices();
+                                  }),
+                                  icon: const Icon(Icons.refresh),
+                                  label: const Text(
+                                    'تعذر تحميل أسعار الذهب — اضغط لإعادة المحاولة',
+                                    textAlign: TextAlign.center,
                                   ),
-                                  const SizedBox(width: 10),
-                                  Text(
-                                    _t('remainingKits', _lang),
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
+                                ),
+                              );
+                            }
+
+                            return Directionality(
+                              textDirection: TextDirection.rtl,
+                              child: Container(
+                                margin: const EdgeInsets.all(12),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFFBF5),
+                                  borderRadius: BorderRadius.circular(22),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                        color: Colors.black12,
+                                        blurRadius: 8,
+                                        offset: Offset(0, 4)),
+                                  ],
+                                ),
+                                child: Column(
+                                  children: [
+                                    LayoutBuilder(
+                                      builder: (context, constraints) {
+                                        final columns =
+                                            constraints.maxWidth < 500 ? 1 : 2;
+                                        final width = (constraints.maxWidth -
+                                                (columns - 1) * 8) /
+                                            columns;
+                                        return Wrap(
+                                          spacing: 8,
+                                          children: [
+                                            for (final karat in [
+                                              18,
+                                              21,
+                                              22,
+                                              24
+                                            ])
+                                              SizedBox(
+                                                width: width,
+                                                child: _goldTile('عيار $karat',
+                                                    prices[karat]!),
+                                              ),
+                                          ],
+                                        );
+                                      },
                                     ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+
+                        // ✅ الأزرار العلوية الأربعة مع زر بقايا الأطقم في المنتصف
+                        // الصف الأول: التقارير + الافتتاحي
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildMenuCard(
+                                context,
+                                icon: Icons.bar_chart_rounded,
+                                label: _t('reports', _lang),
+                                page: const ReportsPage(),
+                                // تصغير الأزرار عند ظهور زر بقايا الأطقم
+                                aspectRatio: _hasRemainingKits ? 3.5 : 2.8,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: _buildMenuCard(
+                                context,
+                                icon: Icons.account_balance_wallet,
+                                label: _t('opening', _lang),
+                                page: const OpeningBalanceEntryPage(),
+                                aspectRatio: _hasRemainingKits ? 3.5 : 2.8,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 1),
+
+                        // ✅ زر بقايا الأطقم في المنتصف
+                        if (_hasRemainingKits) ...[
+                          SizedBox(
+                            width: 200,
+                            height: 50,
+                            child: GestureDetector(
+                              onTap: _openRemainingKitsPage,
+                              child: Card(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                elevation: 4,
+                                color: const Color(0xFFD4AF37).withOpacity(0.9),
+                                child: Center(
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(
+                                        Icons.inventory_2_outlined,
+                                        size: 26,
+                                        color: Colors.white,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        _t('remainingKits', _lang),
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                        ],
+
+                        // ✅ الصف الثاني: الإدخال + الحركة اليومية
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildMenuCard(
+                                context,
+                                icon: Icons.add_box_rounded,
+                                label: _t('input', _lang),
+                                page:
+                                    const InputPage(fromOpeningBalance: false),
+                                aspectRatio: _hasRemainingKits ? 3.5 : 2.8,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: _buildMenuCard(
+                                context,
+                                icon: Icons.list_alt_rounded,
+                                label: _t('daily', _lang),
+                                page: DailyTransactionsPage(),
+                                aspectRatio: _hasRemainingKits ? 3.5 : 2.8,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        // ✅ الأزرار السفلية
+                        SizedBox(
+                          width: double.infinity,
+                          height: 70,
+                          child: GestureDetector(
+                            onTap: () =>
+                                _openPage(context, const InventoryPage()),
+                            child: Card(
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16)),
+                              elevation: 4,
+                              color: const Color(0xFFD4AF37).withOpacity(0.9),
+                              child: Center(
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.inventory_2_rounded,
+                                        size: 30, color: Colors.white),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      _t('inventory', _lang),
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 1),
-                    ],
-
-                    // ✅ الصف الثاني: الإدخال + الحركة اليومية
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildMenuCard(
-                            context,
-                            icon: Icons.add_box_rounded,
-                            label: _t('input', _lang),
-                            page: const InputPage(fromOpeningBalance: false),
-                            aspectRatio: _hasRemainingKits ? 3.5 : 2.8,
+                        const SizedBox(height: 1),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 70,
+                          child: GestureDetector(
+                            onTap: () =>
+                                _openPage(context, const InventoryDepartment()),
+                            child: Card(
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16)),
+                              elevation: 4,
+                              color: const Color(0xFFD4AF37).withOpacity(0.9),
+                              child: Center(
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.inventory_2_rounded,
+                                        size: 30, color: Colors.white),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      _t('inventoryDepartment', _lang),
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: _buildMenuCard(
-                            context,
-                            icon: Icons.list_alt_rounded,
-                            label: _t('daily', _lang),
-                            page: DailyTransactionsPage(),
-                            aspectRatio: _hasRemainingKits ? 3.5 : 2.8,
+                        const SizedBox(height: 1),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 70,
+                          child: GestureDetector(
+                            onTap: () => _openPage(context, ScrapPage()),
+                            child: Card(
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16)),
+                              elevation: 4,
+                              color: const Color(0xFFD4AF37).withOpacity(0.9),
+                              child: Center(
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.recycling_rounded,
+                                        size: 30, color: Colors.white),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      _t('scrap', _lang),
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 70,
+                          child: GestureDetector(
+                            onTap: () => _openPage(context, const SalesPage()),
+                            child: Card(
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16)),
+                              elevation: 4,
+                              color: const Color(0xFFD4AF37).withOpacity(0.9),
+                              child: Center(
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.point_of_sale_rounded,
+                                        size: 30, color: Colors.white),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      _t('sales', _lang),
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ],
                     ),
-
-                    const SizedBox(height: 8),
-
-                    // ✅ الأزرار السفلية
-                    SizedBox(
-                      width: double.infinity,
-                      height: 70,
-                      child: GestureDetector(
-                        onTap: () => _openPage(context, const InventoryPage()),
-                        child: Card(
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16)),
-                          elevation: 4,
-                          color: const Color(0xFFD4AF37).withOpacity(0.9),
-                          child: Center(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.inventory_2_rounded,
-                                    size: 30, color: Colors.white),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _t('inventory', _lang),
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 70,
-                      child: GestureDetector(
-                        onTap: () =>
-                            _openPage(context, const InventoryDepartment()),
-                        child: Card(
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16)),
-                          elevation: 4,
-                          color: const Color(0xFFD4AF37).withOpacity(0.9),
-                          child: Center(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.inventory_2_rounded,
-                                    size: 30, color: Colors.white),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _t('inventoryDepartment', _lang),
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 70,
-                      child: GestureDetector(
-                        onTap: () => _openPage(context, ScrapPage()),
-                        child: Card(
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16)),
-                          elevation: 4,
-                          color: const Color(0xFFD4AF37).withOpacity(0.9),
-                          child: Center(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.recycling_rounded,
-                                    size: 30, color: Colors.white),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _t('scrap', _lang),
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 70,
-                      child: GestureDetector(
-                        onTap: () => _openPage(context, const SalesPage()),
-                        child: Card(
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16)),
-                          elevation: 4,
-                          color: const Color(0xFFD4AF37).withOpacity(0.9),
-                          child: Center(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.point_of_sale_rounded,
-                                    size: 30, color: Colors.white),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _t('sales', _lang),
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -823,27 +855,25 @@ class _HomeScaffoldState extends State<HomeScaffold> {
   }
 
   Future<Map<int, double>> fetchGoldPrices() async {
-    final res = await http.get(
-      Uri.parse(
-        'https://goldprices-usqjvutvvq-uc.a.run.app',
-      ),
-    );
+    try {
+      final res = await http
+          .get(Uri.parse('https://goldprices-usqjvutvvq-uc.a.run.app'))
+          .timeout(const Duration(seconds: 12));
+      if (res.statusCode != 200) {
+        throw Exception('Gold price service returned ${res.statusCode}');
+      }
 
-    print('STATUS: ${res.statusCode}');
-    print('BODY: ${res.body}');
-
-    if (res.statusCode != 200) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      return {
+        18: (data['g18'] as num).toDouble(),
+        21: (data['g21'] as num).toDouble(),
+        22: (data['g22'] as num).toDouble(),
+        24: (data['g24'] as num).toDouble(),
+      };
+    } catch (e) {
+      debugPrint('Gold price loading failed: $e');
       return {18: 0, 21: 0, 22: 0, 24: 0};
     }
-
-    final data = jsonDecode(res.body);
-
-    return {
-      18: (data['g18'] as num).toDouble(),
-      21: (data['g21'] as num).toDouble(),
-      22: (data['g22'] as num).toDouble(),
-      24: (data['g24'] as num).toDouble(),
-    };
   }
 
   Widget _buildMenuCard(BuildContext context,
@@ -851,34 +881,41 @@ class _HomeScaffoldState extends State<HomeScaffold> {
       required String label,
       required Widget page,
       double? aspectRatio}) {
-    return AspectRatio(
-      aspectRatio: aspectRatio ?? 2.8,
-      child: GestureDetector(
-        onTap: () => _openPage(context, page),
-        child: Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          elevation: 4,
-          color: const Color(0xFFD4AF37).withOpacity(0.9),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 20, color: Colors.white),
-                  const SizedBox(width: 8),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+    return LayoutBuilder(
+      builder: (context, constraints) => SizedBox(
+        height:
+            (constraints.maxWidth / (aspectRatio ?? 2.8)).clamp(64.0, 120.0),
+        child: GestureDetector(
+          onTap: () => _openPage(context, page),
+          child: Card(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            elevation: 4,
+            color: const Color(0xFFD4AF37).withOpacity(0.9),
+            child: Center(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 20, color: Colors.white),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

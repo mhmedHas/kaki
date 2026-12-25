@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/firestore_service.dart'; // عدّل المسار لو مختلف
 import 'package:shared_preferences/shared_preferences.dart';
+import '../widgets/responsive_menu_grid.dart';
 
 class BranchesPage extends StatefulWidget {
   const BranchesPage({super.key});
@@ -39,14 +40,11 @@ class _BranchesPageState extends State<BranchesPage> {
         title: Text(_t("الأفرع", "Branches")),
         backgroundColor: const Color(0xFFD4AF37),
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
-        child: GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 1, // زرار واحد في السطر
-          mainAxisSpacing: 12,
-          childAspectRatio: 4, // مستطيل (تقدر تزود أو تقلل)
+        child: ResponsiveMenuGrid(
+          mobileColumns: 1,
+          mobileAspectRatio: 4,
           children: [
             _buildMenuCard(
               context,

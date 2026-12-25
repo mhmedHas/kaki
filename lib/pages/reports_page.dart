@@ -30,6 +30,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../services/new_printer_api.dart';
 import 'label_layout_model.dart';
+import '../widgets/responsive_menu_grid.dart';
 
 class ReportsPage extends StatefulWidget {
   const ReportsPage({super.key});
@@ -94,19 +95,21 @@ class _ReportsPageState extends State<ReportsPage>
             ],
           ),
         ),
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // شبكة الأزرار (2×2)
-                GridView.count(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: LayoutBuilder(
+                builder: (context, constraints) => GridView(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 1, // زرار واحد في السطر
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 4, // كل ما الرقم كبر الزرار يبقى أطول
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: constraints.maxWidth >= 650 ? 2 : 1,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    mainAxisExtent: 100,
+                  ),
                   children: [
                     _buildMenuCard(
                       context,
@@ -134,8 +137,7 @@ class _ReportsPageState extends State<ReportsPage>
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-              ],
+              ),
             ),
           ),
         ),
@@ -173,12 +175,15 @@ class _ReportsPageState extends State<ReportsPage>
             children: [
               Icon(icon, size: 36, color: Colors.white),
               const SizedBox(width: 20),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ],
@@ -659,13 +664,10 @@ class _partPageState extends State<partPage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
-                  GridView.count(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 1.7,
+                  ResponsiveMenuGrid(
+                    mobileColumns: 2,
+                    spacing: 10,
+                    mobileAspectRatio: 1.7,
                     children: [
                       _buildMenuCard(
                         context,

@@ -18,6 +18,7 @@ import 'settings_page.dart' show checkPassword;
 import 'ReturnsPage.dart';
 import 'preview_page.dart';
 import 'DeletedItemsPage.dart';
+import '../widgets/responsive_menu_grid.dart';
 
 class DailyTransactionsPage extends StatefulWidget {
   const DailyTransactionsPage({super.key});
@@ -82,12 +83,9 @@ class _DailyTransactionsPageState extends State<DailyTransactionsPage> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              GridView.count(
-                crossAxisCount: 2,
-                crossAxisSpacing: 20,
-                mainAxisSpacing: 20,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
+              ResponsiveMenuGrid(
+                mobileColumns: 2,
+                spacing: 20,
                 children: [
                   _buildMenuCard(
                     context,
@@ -1783,12 +1781,9 @@ class _Part1PageState extends State<Part1Page> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 1,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 4,
+                ResponsiveMenuGrid(
+                  mobileColumns: 1,
+                  mobileAspectRatio: 4,
                   children: [
                     _buildMenuCard(
                       context,
@@ -1918,12 +1913,9 @@ class _Part2PageState extends State<Part2Page> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 1,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 4,
+                ResponsiveMenuGrid(
+                  mobileColumns: 1,
+                  mobileAspectRatio: 4,
                   children: [
                     _buildMenuCard(
                       context,

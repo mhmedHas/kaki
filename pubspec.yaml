@@ -1,7 +1,7 @@
 name: uhf_gold_shop
 description: "Gold & Jewelry shop with SEUIC UHF RFID + Firebase"
 publish_to: "none"
-version: 1.0.6+29
+version: 1.0.6+30
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -12,7 +12,7 @@ dependencies:
   font_awesome_flutter: ^10.7.0
   http: ^1.2.0
   dio: ^5.4.0
-  cloud_functions: ^4.7.6
+  cloud_functions: ^7.0.1
   #gal: ^2.3.0
 
   #image: ^4.0.15
@@ -24,7 +24,7 @@ dependencies:
     sdk: flutter
   wakelock_plus: ^1.2.3
 
-  share_plus: ^7.2.1
+  share_plus: ^13.3.1
   open_filex: ^4.5.0
   path_provider: ^2.1.2
   #permission_handler: ^11.3.1
@@ -47,10 +47,10 @@ dependencies:
     sdk: flutter
 
   # Firebase + Auth + Firestore
-  firebase_core: ^2.25.4
-  firebase_auth: ^4.15.4
-  cloud_firestore: ^4.13.5
-  firebase_storage: ^11.6.0
+  firebase_core: ^5.1.0
+  firebase_auth: ^7.0.1
+  cloud_firestore: ^7.1.0
+  firebase_storage: ^14.0.1
 
   # Google Sign-In
   google_sign_in: ^6.2.1
@@ -65,10 +65,10 @@ dependencies:
   flutter_markdown: ^0.7.7+1
   excel: ^4.0.6
   xml: ^6.6.1
+  flutter_native_splash: ^2.4.0
 
 dev_dependencies:
 
-  flutter_native_splash: ^2.4.0
   flutter_launcher_icons: ^0.13.1
   flutter_test:
     sdk: flutter
